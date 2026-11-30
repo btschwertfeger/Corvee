@@ -15,6 +15,9 @@ FactStatus = Literal["unverified", "verified", "retracted"]
 Scope = Literal["local", "global"]
 ScopeFilter = Literal["local", "global", "all"]
 OutputFormat = Literal["table", "wide", "json"]
+EventKind = Literal[
+    "created", "comment", "field_change", "revised", "verified", "unverified", "retracted"
+]
 
 STATES: tuple[State, ...] = get_args(State)
 PRIORITIES: tuple[Priority, ...] = get_args(Priority)
@@ -24,6 +27,7 @@ FACT_STATUSES: tuple[FactStatus, ...] = get_args(FactStatus)
 SCOPE_FILTERS: tuple[ScopeFilter, ...] = get_args(ScopeFilter)
 SCOPES: tuple[Scope, ...] = get_args(Scope)
 OUTPUT_FORMATS: tuple[OutputFormat, ...] = get_args(OutputFormat)
+EVENT_KINDS: tuple[EventKind, ...] = get_args(EventKind)
 
 
 # The seven functions below narrow an already-validated `str` to its
@@ -84,6 +88,12 @@ def narrow_scope_filter(value: str) -> ScopeFilter:
 def narrow_output_format(value: str) -> OutputFormat:
     if value not in OUTPUT_FORMATS:
         raise AssertionError(f"unexpected output format: {value!r}")
+    return value
+
+
+def narrow_event_kind(value: str) -> EventKind:
+    if value not in EVENT_KINDS:
+        raise AssertionError(f"unexpected event kind: {value!r}")
     return value
 
 

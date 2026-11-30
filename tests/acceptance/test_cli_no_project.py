@@ -35,6 +35,7 @@ class TestDefaultScopeAllOutsideAProject:
             ["fact", "list", "-o", "json"],
             ["fact", "search", "x", "-o", "json"],
             ["brief", "-o", "json"],
+            ["log", "-o", "json"],
         ],
     )
     def test_succeeds_with_empty_result(self, runner: CliRunner, args: list[str]) -> None:
@@ -74,6 +75,7 @@ class TestExplicitScopeLocalOutsideAProject:
         [
             ["task", "list", "--scope", "local", "-o", "json"],
             ["fact", "list", "--scope", "local", "-o", "json"],
+            ["log", "--scope", "local", "-o", "json"],
         ],
     )
     def test_still_fails_loudly(self, runner: CliRunner, args: list[str]) -> None:

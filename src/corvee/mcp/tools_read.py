@@ -17,6 +17,7 @@ from corvee.cli.commands.brief import (
     ready_section,
     stale_section,
 )
+from corvee.cli.commands.log import log_events
 from corvee.cli.context import corvee_context
 from corvee.cli.scope import sort_facts, sort_tasks
 from corvee.db.events import get_task_events
@@ -30,8 +31,10 @@ from corvee.mcp.server_config import ServerConfig
 from corvee.mcp.tools_common import (
     LimitArg,
     TaskRefArg,
+    event_kind_field,
     project_db_path,
     scope_filter_field,
+    validate_event_kind,
     validate_limit,
     validate_scope_filter,
 )
@@ -41,7 +44,7 @@ from corvee.timeutil import parse_duration, timestamp
 
 
 def register_read_tools(app: MCPServer, config: ServerConfig, worker: DbWorker) -> None:
-    """Registers the read-only tools: `task_show`, `brief`, `fact_search`,
+    """Registers the read-only tools: `task_show`, `brief`, `log`, `fact_search`,
     `task_search` (`mcp-tools` spec). None of these accept `session_id` -- they
     write no events.
     """
@@ -135,6 +138,48 @@ def register_read_tools(app: MCPServer, config: ServerConfig, worker: DbWorker) 
                 "labels": labels_section(
                     actor=config.actor, project_db_path=db_path, has_project=local_available
                 ),
+            }
+
+        return await run_tool(worker, _fetch)
+
+    @app.tool(structured_output=True)
+    async def log(
+        scope: Annotated[str, scope_filter_field("Which database(s) to read events from.")] = "all",
+        since: Annotated[
+            str | int | float | None,
+            Field(
+                description="Only include events newer than this duration ago "
+                '(e.g. "1d", "4h"). Omit for no lower bound.'
+            ),
+        ] = None,
+        by: Annotated[str | None, Field(description="Only events by this actor.")] = None,
+        kind: Annotated[str | None, event_kind_field("Only events of this kind.")] = None,
+        limit: LimitArg = 20,
+    ) -> dict[str, Any]:
+        """What changed across tasks and facts: every event, newest first, so
+        a session sees what other actors did since a given time. Each row
+        names its record in `ref`. `limit` (default 20) applies to the
+        merged, sorted feed across every scope read, never per database.
+        `omitted` reports how many further events `limit` cut off. Read-only.
+        """
+
+        def _fetch() -> dict[str, Any]:
+            scope_filter = validate_scope_filter(scope)
+            capped_limit = validate_limit(limit)
+            if scope_filter == "local":
+                require_scope_available(config, "local")
+            events = log_events(
+                scope_filter,
+                since=None if since is None else str(since),
+                by=by,
+                kind=None if kind is None else validate_event_kind(kind),
+                actor=config.actor,
+                project_db_path=project_db_path(config),
+                local_available=config.project is not None,
+            )
+            return {
+                "result": events[:capped_limit],
+                "omitted": max(0, len(events) - capped_limit),
             }
 
         return await run_tool(worker, _fetch)

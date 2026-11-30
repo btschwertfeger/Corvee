@@ -69,6 +69,22 @@ of objects to stdout. A handful of exceptions are covered in
 JSON error object goes to stderr instead, so a caller can parse stdout
 unconditionally.
 
+## Catching up on what changed
+
+After a break, `corvee log` lists every task and fact event from both
+databases, newest first, so you see what other actors did without opening
+each record. `--since` takes a duration such as `1d`, and `--by`, `--kind`,
+and `--limit` narrow the feed further. See the [activity log
+spec](https://github.com/btschwertfeger/Corvee/blob/master/openspec/specs/activity-log/spec.md)
+for the exact rules.
+
+```
+$ corvee log --limit 3
+2026-09-15T06:28:27.892Z  FACT-1  agent:claude  verified  proof: pip show requests | grep License
+2026-09-15T06:28:27.892Z  FACT-1  agent:claude  created  requests is Apache-2.0 licensed
+2026-09-15T06:28:27.810Z  TASK-1  agent:claude  field_change  claimed_by: agent:claude -> None
+```
+
 ## What the output looks like
 
 With `-o table` (the default), mutating commands print a fixed-width table

@@ -5,8 +5,11 @@
 #
 
 import sqlite3
+from dataclasses import dataclass
 from typing import Any
 
+from corvee.constants import EventKind, Scope
+from corvee.models import fact_ref, task_ref
 from corvee.timeutil import timestamp
 
 
@@ -141,3 +144,97 @@ def get_fact_events(conn: sqlite3.Connection, fact_id: int) -> list[dict[str, An
         (fact_id,),
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+@dataclass(frozen=True)
+class EventFilter:
+    since: str | None = None
+    by: str | None = None
+    kind: EventKind | None = None
+
+
+def list_events(
+    conn: sqlite3.Connection, filt: EventFilter, *, scope: Scope = "local"
+) -> list[dict[str, Any]]:
+    """Every task and fact event matching `filt`, newest first (`sort_events`).
+
+    Each row carries the shared public keys of the `activity-log` spec, with
+    the keys a record type lacks set to None, plus the private `_event_id`
+    and `_record` that `sort_events` needs to break a timestamp tie. `scope`
+    only labels the rows (`scope`, and the `GLOBAL` ref form) -- the caller
+    picks which database `conn` is open on.
+    """
+    params = (filt.since, filt.since, filt.by, filt.by, filt.kind, filt.kind)
+    task_rows = conn.execute(
+        "SELECT id, task_id, kind, field, old_value, new_value, body, actor, session_id,"
+        " created_at FROM task_events"
+        " WHERE (? IS NULL OR created_at >= ?) AND (? IS NULL OR actor = ?)"
+        " AND (? IS NULL OR kind = ?)",
+        params,
+    ).fetchall()
+    fact_rows = conn.execute(
+        "SELECT id, fact_id, kind, old_value, new_value, proof, note, actor, session_id,"
+        " created_at FROM fact_events"
+        " WHERE (? IS NULL OR created_at >= ?) AND (? IS NULL OR actor = ?)"
+        " AND (? IS NULL OR kind = ?)",
+        params,
+    ).fetchall()
+    events = [
+        {
+            "ref": task_ref(row["task_id"], scope),
+            "scope": scope,
+            "kind": row["kind"],
+            "field": row["field"],
+            "old_value": row["old_value"],
+            "new_value": row["new_value"],
+            "body": row["body"],
+            "proof": None,
+            "note": None,
+            "actor": row["actor"],
+            "session_id": row["session_id"],
+            "created_at": row["created_at"],
+            "_event_id": row["id"],
+            "_record": "task",
+        }
+        for row in task_rows
+    ]
+    events.extend(
+        {
+            "ref": fact_ref(row["fact_id"], scope),
+            "scope": scope,
+            "kind": row["kind"],
+            "field": None,
+            "old_value": row["old_value"],
+            "new_value": row["new_value"],
+            "body": None,
+            "proof": row["proof"],
+            "note": row["note"],
+            "actor": row["actor"],
+            "session_id": row["session_id"],
+            "created_at": row["created_at"],
+            "_event_id": row["id"],
+            "_record": "fact",
+        }
+        for row in fact_rows
+    )
+    return sort_events(events)
+
+
+_SCOPE_RANK = {"local": 0, "global": 1}
+_RECORD_RANK = {"task": 0, "fact": 1}
+
+
+def sort_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The event order (created_at desc, then local before global, then task
+    before fact, then newest event id first), safe across a local/global
+    merge where an event id alone is not comparable.
+
+    Four stable passes, least significant key first, for the same reason
+    `cli/scope.py::sort_tasks` uses them: the rank keys sort ascending
+    while the others sort descending.
+    """
+    events.sort(key=lambda e: e["_event_id"], reverse=True)
+    events.sort(key=lambda e: _RECORD_RANK[e["_record"]])
+    events.sort(key=lambda e: _SCOPE_RANK[e["scope"]])
+    events.sort(key=lambda e: e["created_at"], reverse=True)
+    return events

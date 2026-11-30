@@ -34,7 +34,7 @@ The block SHALL open with corvee's purpose, including that claims support multip
 - **THEN** the first paragraph mentions multiple agents and a store of checked-true facts
 
 ### Requirement: Core commands with one example each
-The block SHALL list the commands needed most of the time with one example each, covering `brief`, `task mine`, `task ready`, `task search`, `task list`, `task add`, `task claim`, `task start`, `task update`, `task comment`, `task show`, `task link`, `task claims`, and `task assign`. `brief` and `task mine` SHALL come first and `task search` SHALL precede `task add`, since resuming beats starting something new and checking for an existing task stops duplicate filing.
+The block SHALL list the commands needed most of the time with one example each, covering `brief`, `task mine`, `log`, `task ready`, `task search`, `task list`, `task add`, `task claim`, `task start`, `task update`, `task comment`, `task show`, `task link`, `task claims`, and `task assign`. `brief` and `task mine` SHALL come first and `task search` SHALL precede `task add`, since resuming beats starting something new and checking for an existing task stops duplicate filing.
 
 #### Scenario: Order
 - **WHEN** `corvee explain` runs
@@ -43,6 +43,13 @@ The block SHALL list the commands needed most of the time with one example each,
 #### Scenario: Brief example names facts
 - **WHEN** `corvee explain` runs
 - **THEN** the comment on the `brief` example names facts
+
+### Requirement: `log` catches a resuming session up
+The block SHALL show a `corvee log --since` example before any `task add` example. Its comment SHALL say it shows what other actors changed since a given time.
+
+#### Scenario: Log example
+- **WHEN** `corvee explain` runs
+- **THEN** a `corvee log --since` example appears before the `task add` example, with a comment about what other actors changed
 
 ### Requirement: Track work as it happens
 The block SHALL state as a rule, separate from the example flow, that nontrivial work is tracked as it happens and never after the fact. It SHALL say to `task add` with a description and `task claim` before starting, and to record a fact when it is established. It SHALL state that `task claim` alone leaves the task `open` and that `task start` moves it to `in_progress`, claiming first if needed.

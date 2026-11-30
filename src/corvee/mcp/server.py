@@ -24,7 +24,8 @@ if TYPE_CHECKING:
 _BASE_INSTRUCTIONS = (
     "corvee is a single-machine, non-git-tracked, persistent, "
     "multi-agent-aware CLI task tracker and fact store. Use task_show/"
-    "task_search/brief/fact_search to orient, task_add to file new work, "
+    "task_search/brief/fact_search to orient, log to see what other actors "
+    "changed since a given time, task_add to file new work, "
     "then task_claim/task_start/task_comment/task_done/task_review/"
     "task_cancel/task_block to work a task, releasing it with task_unclaim "
     "if you cannot finish it. task_reopen undoes a mis-cancel or premature "

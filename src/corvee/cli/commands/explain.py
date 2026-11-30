@@ -44,6 +44,7 @@ piece is actually done, no way to split the batch across agents.
 Resuming beats starting something new:
   corvee brief -o json                          # mine + ready + stale + facts + labels
   corvee task mine -o json                      # what am I already working on?
+  corvee log --since 1d -o json                 # what did other actors change meanwhile?
 
 Check before you file, and see what's startable right now:
   corvee task ready -o json                     # unclaimed, unblocked, open tasks

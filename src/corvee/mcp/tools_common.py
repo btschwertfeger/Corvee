@@ -16,7 +16,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from corvee.cli.context import corvee_context
-from corvee.constants import SCOPE_FILTERS, Scope, ScopeFilter
+from corvee.constants import EVENT_KINDS, SCOPE_FILTERS, EventKind, Scope, ScopeFilter
 from corvee.errors import UsageError
 from corvee.mcp.scope import require_scope_available
 from corvee.mcp.server_config import ServerConfig
@@ -75,6 +75,10 @@ def scope_filter_field(description: str) -> Any:
     return _enum_field(description, SCOPE_FILTERS)
 
 
+def event_kind_field(description: str) -> Any:
+    return _enum_field(description, EVENT_KINDS)
+
+
 def validate_limit(limit: int | float) -> int:
     """Narrow a `LimitArg` value to a positive int, the way `validate_scope_filter`
     narrows a scope string -- a bad value still reaches the tool's own
@@ -119,6 +123,12 @@ def validate_scope_filter(scope: str) -> ScopeFilter:
             "invalid_scope", f"invalid scope {scope!r}: expected one of {SCOPE_FILTERS}"
         )
     return scope
+
+
+def validate_event_kind(kind: str) -> EventKind:
+    if kind not in EVENT_KINDS:
+        raise UsageError("invalid_kind", f"invalid kind {kind!r}: expected one of {EVENT_KINDS}")
+    return kind
 
 
 def _scoped_write_context(config: ServerConfig, scope: Scope) -> Any:

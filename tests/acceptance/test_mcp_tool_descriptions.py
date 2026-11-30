@@ -64,6 +64,15 @@ class TestToolDescriptionsAreCallerFacing:
             "high",
             "critical",
         ]
+        assert tools["log"].input_schema["properties"]["kind"]["enum"] == [
+            "created",
+            "comment",
+            "field_change",
+            "revised",
+            "verified",
+            "unverified",
+            "retracted",
+        ]
 
 
 class TestClosedChoiceEnumIsAdvisoryNotEnforced:
