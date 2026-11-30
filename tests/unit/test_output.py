@@ -13,6 +13,7 @@ from corvee.output import (
     _display_width,
     _truncate_display,
     emit_error,
+    emit_events,
     emit_fact_detail,
     emit_facts,
     emit_task_detail,
@@ -386,6 +387,95 @@ class TestEmitFacts:
         emit_facts([FACT], output="table", fields=["id", "proof"])
         out = capsys.readouterr().out
         assert "PROOF" in out
+
+
+EVENT = {
+    "ref": "TASK-1",
+    "scope": "local",
+    "kind": "comment",
+    "field": None,
+    "old_value": None,
+    "new_value": None,
+    "body": "rate limit hit",
+    "proof": None,
+    "note": None,
+    "actor": "agent:a",
+    "session_id": None,
+    "created_at": "2026-01-01T00:00:00.000Z",
+}
+
+
+class TestEmitEvents:
+    def test_json_prints_the_rows_as_an_array(self, capsys: pytest.CaptureFixture[str]) -> None:
+        """`-o json` prints the event rows verbatim."""
+        emit_events([EVENT], output="json")
+        assert json.loads(capsys.readouterr().out) == [EVENT]
+
+    def test_json_with_no_events_prints_an_empty_array(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """No events is `[]`, not nothing."""
+        emit_events([], output="json")
+        assert json.loads(capsys.readouterr().out) == []
+
+    def test_table_puts_the_ref_after_the_timestamp(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """A table line reads timestamp, ref, actor, kind, then the event's detail."""
+        emit_events([EVENT], output="table")
+        assert capsys.readouterr().out == (
+            "2026-01-01T00:00:00.000Z  TASK-1  agent:a  comment  rate limit hit\n"
+        )
+
+    def test_table_prints_one_line_per_event(self, capsys: pytest.CaptureFixture[str]) -> None:
+        """Each event takes exactly one line, in the order given."""
+        other = {**EVENT, "ref": "TASK-2", "body": "second"}
+        emit_events([EVENT, other], output="table")
+        lines = capsys.readouterr().out.splitlines()
+        assert [line.split()[1] for line in lines] == ["TASK-1", "TASK-2"]
+
+    def test_table_with_no_events_prints_nothing(self, capsys: pytest.CaptureFixture[str]) -> None:
+        """An empty feed leaves stdout empty."""
+        emit_events([], output="table")
+        assert capsys.readouterr().out == ""
+
+    def test_table_renders_a_fact_event_detail(self, capsys: pytest.CaptureFixture[str]) -> None:
+        """A fact `verified` event shows its proof, as `fact show` does."""
+        verified = {**EVENT, "ref": "FACT-3", "kind": "verified", "body": None, "proof": "ran y"}
+        emit_events([verified], output="table")
+        assert capsys.readouterr().out.endswith("verified  proof: ran y\n")
+
+
+class TestShowEventLinesUnchanged:
+    def test_task_show_event_line_keeps_its_indent_and_has_no_ref(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """`task show` still prints `  <timestamp>  <actor>  <kind>  <detail>` under `events:`."""
+        event = {
+            "kind": "comment",
+            "body": "hi",
+            "actor": "agent:test",
+            "created_at": "2026-01-01T00:00:00.000Z",
+        }
+        row = {**TASK, "labels": [], "links": [], "subtasks": [], "events": [event]}
+        emit_task_detail([row], output="table")
+        assert "\n  2026-01-01T00:00:00.000Z  agent:test  comment  hi\n" in capsys.readouterr().out
+
+    def test_fact_show_event_line_keeps_its_indent_and_has_no_ref(
+        self, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        """`fact show` still prints the same indented line under `events:`."""
+        event = {
+            "kind": "verified",
+            "proof": "ran y",
+            "actor": "agent:test",
+            "created_at": "2026-01-01T00:00:00.000Z",
+        }
+        emit_fact_detail([{**FACT, "events": [event]}], output="table")
+        assert (
+            "\n  2026-01-01T00:00:00.000Z  agent:test  verified  proof: ran y\n"
+            in capsys.readouterr().out
+        )
 
 
 class TestEmitError:

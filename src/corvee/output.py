@@ -127,13 +127,15 @@ def render_detail_header(
     return "\n".join(lines)
 
 
-def _format_event_line(event: dict[str, Any]) -> str:
+def _format_event_line(event: dict[str, Any], *, ref: str | None = None) -> str:
     """One human-readable line for a task_events/fact_events row.
 
     Each `kind` carries its payload in a different column (`body` for a
     comment, `old_value`/`new_value` for a field change or revision, `proof`
     for a verification, `note` for an unverify/retract) — this is the one
-    place that knows how to read each kind back out.
+    place that knows how to read each kind back out. `ref`, given, names the
+    record the event belongs to (`log`, whose lines mix records), and lands
+    right after the timestamp.
     """
     kind = event["kind"]
     detail = ""
@@ -149,8 +151,10 @@ def _format_event_line(event: dict[str, Any]) -> str:
         detail = f"proof: {event.get('proof')}"
     elif kind in ("unverified", "retracted"):
         detail = event.get("note") or ""
-    prefix = f"  {event['created_at']}  {event['actor']}  {kind}"
-    return f"{prefix}  {detail}" if detail else prefix
+    parts = [event["created_at"], *([ref] if ref else []), event["actor"], kind]
+    if detail:
+        parts.append(detail)
+    return "  ".join(parts)
 
 
 def render_detail_sections(row: dict[str, Any]) -> str:
@@ -181,7 +185,7 @@ def render_detail_sections(row: dict[str, Any]) -> str:
         events = row["events"]
         if events:
             lines.append("events:")
-            lines.extend(_format_event_line(event) for event in events)
+            lines.extend(f"  {_format_event_line(event)}" for event in events)
         else:
             lines.append("events: (none)")
     return "\n".join(lines)
@@ -276,6 +280,17 @@ def emit_facts(
         default_fields=FACT_LIST_TABLE_DEFAULT_FIELDS,
         wide_fields=FACT_LIST_TABLE_WIDE_FIELDS,
     )
+
+
+def emit_events(events: Sequence[dict[str, Any]], *, output: OutputFormat) -> None:
+    """Print `log`'s event rows as a JSON array or one line per event, each led
+    by the record's ref -- the event equivalent of `emit_tasks`.
+    """
+    if output == "json":
+        click.echo(json.dumps(list(events)))
+        return
+    for event in events:
+        click.echo(_format_event_line(event, ref=event["ref"]))
 
 
 def fact_table(facts: Sequence[dict[str, Any]], *, output: OutputFormat) -> str:

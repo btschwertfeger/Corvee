@@ -18,6 +18,7 @@ from corvee.cli.commands.export import export
 from corvee.cli.commands.fact import fact_group
 from corvee.cli.commands.import_ import import_command
 from corvee.cli.commands.init import init
+from corvee.cli.commands.log import log
 from corvee.cli.commands.mcp import mcp_group
 from corvee.cli.commands.task import task_group
 from corvee.db.schema import CURRENT_SCHEMA_VERSION
@@ -97,6 +98,7 @@ def cli(actor: str | None, session_id: str | None) -> None:
 
 cli.add_command(init)
 cli.add_command(brief)
+cli.add_command(log)
 cli.add_command(task_group)
 cli.add_command(fact_group)
 cli.add_command(export)

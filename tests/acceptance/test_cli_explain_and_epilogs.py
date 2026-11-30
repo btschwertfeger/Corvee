@@ -104,6 +104,16 @@ class TestExplain:
         brief_line = next(line for line in output.splitlines() if "corvee brief" in line)
         assert "facts" in brief_line
 
+    def test_log_example_precedes_task_add_and_names_other_actors(self, runner: CliRunner) -> None:
+        """`corvee log --since` is taught under "resuming", before any filing example,
+        and its comment says it shows what other actors changed.
+        """
+        lines = runner.invoke(cli, ["explain"]).output.splitlines()
+        log_index = next(i for i, line in enumerate(lines) if "corvee log --since" in line)
+        add_index = next(i for i, line in enumerate(lines) if "corvee task add" in line)
+        assert log_index < add_index
+        assert "other actors" in lines[log_index]
+
 
 def _iter_leaf_commands(group: click.Group, prefix: str = "") -> "list[tuple[str, click.Command]]":
     """Every leaf (non-group) command, recursing into subcommand groups

@@ -78,6 +78,7 @@ class TestDocsToolTableMatchesTheLiveServer:
             "Twenty-five": 25,
             "Twenty-six": 26,
             "Twenty-seven": 27,
+            "Twenty-eight": 28,
         }
         stated_count = word_to_count.get(match.group(1))
         assert stated_count is not None, f"unrecognized count word {match.group(1)!r}"

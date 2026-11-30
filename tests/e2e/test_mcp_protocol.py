@@ -47,6 +47,7 @@ _EXPECTED_TOOLS = {
     "fact_retract",
     "fact_unverify",
     "fact_show",
+    "log",
 }
 
 

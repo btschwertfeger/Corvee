@@ -191,7 +191,7 @@ Set `--actor` to whatever is actually running your host. See
 
 ## What it exposes
 
-Twenty-seven tools, each a fixed, individually named verb with its own
+Twenty-eight tools, each a fixed, individually named verb with its own
 closed set of named parameters, never a generic mechanism that takes a
 field name and a value as arguments (see the [tools
 spec](https://github.com/btschwertfeger/Corvee/blob/master/openspec/specs/mcp-tools/spec.md)
@@ -216,6 +216,7 @@ spec](https://github.com/btschwertfeger/Corvee/blob/master/openspec/specs/task-l
 | `task_show` | no | Read one task by id |
 | `task_search` | no | Search tasks (default 20 results) |
 | `brief` | no | Session-start snapshot: mine, ready, stale, facts, labels |
+| `log` | no | What changed across tasks and facts, newest first (default 20 events) |
 | `task_add` | yes | File a new task (never claims it) |
 | `task_claim` | yes | Claim a task (`force` to steal someone else's) |
 | `task_unclaim` | yes | Release a claim (`force` to release someone else's stale one) |

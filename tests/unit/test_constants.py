@@ -9,6 +9,7 @@ from collections.abc import Callable
 import pytest
 
 from corvee.constants import (
+    EVENT_KINDS,
     FACT_LIST_FIELDS,
     FACT_LIST_TABLE_DEFAULT_FIELDS,
     FACT_LIST_TABLE_WIDE_FIELDS,
@@ -26,6 +27,7 @@ from corvee.constants import (
     STATES,
     TASK_TYPES,
     TRANSITIONS,
+    narrow_event_kind,
     narrow_fact_status,
     narrow_output_format,
     narrow_priority,
@@ -61,6 +63,18 @@ class TestValueSets:
     def test_output_formats_cover_all_documented_values(self) -> None:
         """OUTPUT_FORMATS matches the exact set the spec documents for -o/--output."""
         assert OUTPUT_FORMATS == ("table", "wide", "json")
+
+    def test_event_kinds_cover_every_task_and_fact_event_kind(self) -> None:
+        """EVENT_KINDS matches the exact set the spec documents for `log --kind`."""
+        assert EVENT_KINDS == (
+            "created",
+            "comment",
+            "field_change",
+            "revised",
+            "verified",
+            "unverified",
+            "retracted",
+        )
 
     def test_open_states_excludes_done_and_cancelled(self) -> None:
         """OPEN_STATES excludes exactly the two terminal states, matching the "open" filter rule."""
@@ -143,6 +157,7 @@ class TestNarrowers:
             (narrow_scope, SCOPES),
             (narrow_scope_filter, SCOPE_FILTERS),
             (narrow_output_format, OUTPUT_FORMATS),
+            (narrow_event_kind, EVENT_KINDS),
         ],
     )
     def test_returns_every_valid_value_unchanged(
@@ -162,6 +177,7 @@ class TestNarrowers:
             narrow_scope,
             narrow_scope_filter,
             narrow_output_format,
+            narrow_event_kind,
         ],
     )
     def test_raises_for_a_value_outside_its_tuple(self, narrow: Callable[[str], str]) -> None:

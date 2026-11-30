@@ -275,3 +275,124 @@ class TestFactSearch:
         )
         results = _call(app, "fact_search", text="widget", verified_by="agent:other")
         assert len(results["result"]) == 1
+
+
+class TestLog:
+    def test_returns_the_event_feed_newest_first(
+        self, app: MCPServer, project: ProjectConfig
+    ) -> None:
+        """`log` returns task events with the newest comment first and nothing omitted."""
+        with corvee_context(scope="local", actor="agent:test", session_id=None) as ctx:
+            from corvee.db.tasks import add_comment, insert_task
+
+            task = insert_task(ctx.conn, title="t")
+            add_comment(ctx.conn, task.id, "first", "agent:test", None)
+            add_comment(ctx.conn, task.id, "second", "agent:test", None)
+
+        result = _call(app, "log", kind="comment")
+
+        assert [e["body"] for e in result["result"]] == ["second", "first"]
+        assert result["omitted"] == 0
+
+    def test_caps_at_twenty_by_default_and_reports_the_rest_as_omitted(
+        self, app: MCPServer, project: ProjectConfig
+    ) -> None:
+        """25 events come back as 20 rows plus `omitted` 5."""
+        with corvee_context(scope="local", actor="agent:test", session_id=None) as ctx:
+            from corvee.db.facts import insert_fact
+
+            for i in range(25):
+                insert_fact(ctx.conn, claim=f"claim {i}", actor="agent:test")
+
+        result = _call(app, "log")
+
+        assert len(result["result"]) == 20
+        assert result["omitted"] == 5
+
+    def test_limit_applies_to_the_merged_feed(self, app: MCPServer, project: ProjectConfig) -> None:
+        """`limit` 2 keeps two rows and counts the rest as omitted."""
+        with corvee_context(scope="local", actor="agent:test", session_id=None) as ctx:
+            from corvee.db.facts import insert_fact
+
+            for i in range(5):
+                insert_fact(ctx.conn, claim=f"claim {i}", actor="agent:test")
+
+        result = _call(app, "log", limit=2)
+
+        assert len(result["result"]) == 2
+        assert result["omitted"] == 3
+
+    def test_by_keeps_only_that_actors_events(self, app: MCPServer, project: ProjectConfig) -> None:
+        """`by` filters on the exact actor."""
+        with corvee_context(scope="local", actor="agent:test", session_id=None) as ctx:
+            from corvee.db.tasks import add_comment, insert_task
+
+            task = insert_task(ctx.conn, title="t")
+            add_comment(ctx.conn, task.id, "from a", "agent:a", None)
+            add_comment(ctx.conn, task.id, "from b", "agent:b", None)
+
+        result = _call(app, "log", by="agent:a", kind="comment")
+
+        assert [e["body"] for e in result["result"]] == ["from a"]
+
+    def test_since_drops_events_older_than_the_cutoff(
+        self, app: MCPServer, project: ProjectConfig
+    ) -> None:
+        """`since` 7d hides an event dated 2000 and keeps a fresh one."""
+        with corvee_context(scope="local", actor="agent:test", session_id=None) as ctx:
+            from corvee.db.tasks import add_comment, insert_task
+
+            task = insert_task(ctx.conn, title="t")
+            add_comment(ctx.conn, task.id, "old note", "agent:test", None)
+            ctx.conn.execute(
+                "UPDATE task_events SET created_at = '2000-01-01T00:00:00.000Z' WHERE task_id = ?",
+                (task.id,),
+            )
+            add_comment(ctx.conn, task.id, "new note", "agent:test", None)
+
+        result = _call(app, "log", kind="comment", since="7d")
+
+        assert [e["body"] for e in result["result"]] == ["new note"]
+
+    def test_invalid_since_gives_a_usage_error(self, app: MCPServer) -> None:
+        """A malformed duration is a usage error with the `invalid_duration` code."""
+        error = _call_error(app, "log", since="not-a-duration")
+        assert error["error"]["code"] == "invalid_duration"
+        assert error["error"]["exit_code"] == 2
+
+    def test_invalid_kind_gives_a_usage_error(self, app: MCPServer) -> None:
+        """An unknown kind is a usage error, not a raw protocol validation failure."""
+        error = _call_error(app, "log", kind="nonsense")
+        assert error["error"]["code"] == "invalid_kind"
+        assert error["error"]["exit_code"] == 2
+
+    def test_invalid_limit_gives_a_usage_error(self, app: MCPServer) -> None:
+        """`limit` 0 is a usage error."""
+        error = _call_error(app, "log", limit=0)
+        assert error["error"]["code"] == "invalid_limit"
+        assert error["error"]["exit_code"] == 2
+
+    def test_invalid_scope_gives_a_usage_error(self, app: MCPServer) -> None:
+        """An unknown scope is a usage error."""
+        error = _call_error(app, "log", scope="bogus")
+        assert error["error"]["code"] == "invalid_scope"
+        assert error["error"]["exit_code"] == 2
+
+    def test_local_scope_in_global_only_mode_gives_no_project_error(self) -> None:
+        """`scope` local with no project resolved fails like `brief` does."""
+        config = ServerConfig(actor="agent:test", project=None, session_id="sess-server")
+        server, worker = build_server(config)
+        try:
+            error = _call_error(server, "log", scope="local")
+            assert error["error"]["code"] == "no_project"
+            assert error["error"]["exit_code"] == 6
+        finally:
+            worker.close()
+
+    def test_rejects_session_id_because_it_writes_nothing(
+        self, app: MCPServer, project: ProjectConfig
+    ) -> None:
+        """A reader takes no `session_id`."""
+        error = _call_error(app, "log", session_id="s1")
+        assert error["error"]["code"] == "unknown_argument"
+        assert error["error"]["exit_code"] == 2
