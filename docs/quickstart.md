@@ -50,6 +50,55 @@ does start with `corvee`, so it does.
 If neither is set, the actor defaults to `human:$USER`, so interactive
 shell use needs no setup.
 
+## Start every Claude Code session with the brief
+
+A `SessionStart` hook can run `corvee brief` for the agent, so it sees its
+claimed tasks, what is ready, and recent facts without remembering to ask.
+It can also give the session its own identity. Save this as
+`.claude/hooks/corvee-session-start.sh` and make it executable (it needs
+`jq`):
+
+```bash
+#!/bin/bash
+session_id=$(jq --raw-output .session_id)
+{
+  echo "export CORVEE_ACTOR=agent:claude"
+  echo "export CORVEE_SESSION_ID=$session_id"
+} >> "$CLAUDE_ENV_FILE"
+corvee --actor agent:claude --session-id "$session_id" brief -o json
+```
+
+Then register it in `.claude/settings.json`:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PROJECT_DIR}/.claude/hooks/corvee-session-start.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Claude Code reads the session id from the hook's stdin and adds the
+script's stdout to the session's context. Without a `matcher` the hook runs
+on startup, resume, `/clear`, and compaction, so the agent re-orients after
+each. Lines written to `CLAUDE_ENV_FILE` become environment variables for
+every later Bash command in the session, so a plain `corvee task claim
+TASK-14` carries `agent:claude` and that session's id, and still matches a
+`corvee ...` allowlist rule. The hook's own `corvee` call passes the flags
+because those variables apply to later Bash commands, not to the hook
+itself. Claude Code truncates hook
+output beyond 10,000 characters (see its [hooks
+reference](https://code.claude.com/docs/en/hooks)).
+
 ## The core loop
 
 ```bash
