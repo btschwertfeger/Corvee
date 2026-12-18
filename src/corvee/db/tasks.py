@@ -264,6 +264,25 @@ def _claim_conflict(task_id: int, claimed_by: str, scope: Scope) -> ClaimConflic
     )
 
 
+def _start_claimed_task(
+    conn: sqlite3.Connection, task_id: int, actor: str, session_id: str | None
+) -> None:
+    """Move a task from `open` to `in_progress` as part of a successful claim
+    (`claims-and-assignment` spec: "Claiming an open task starts it"), in the
+    same transaction as the claim itself.
+    """
+    conn.execute("UPDATE tasks SET state = 'in_progress' WHERE id = ?", (task_id,))
+    record_field_change(
+        conn,
+        task_id=task_id,
+        field="state",
+        old_value="open",
+        new_value="in_progress",
+        actor=actor,
+        session_id=session_id,
+    )
+
+
 def claim_task(
     conn: sqlite3.Connection,
     task_id: int,
@@ -282,6 +301,9 @@ def claim_task(
             task_id=task_ref(task_id, scope),
             state=task.state,
         )
+    # Checked once against the pre-claim state, so every branch below (fresh
+    # claim, heartbeat, forced steal) applies it the same way.
+    starts = task.state == "open"
     now = timestamp()
 
     if task.claimed_by is None:
@@ -299,6 +321,8 @@ def claim_task(
                 actor=actor,
                 session_id=session_id,
             )
+            if starts:
+                _start_claimed_task(conn, task_id, actor, session_id)
             return require_task(conn, task_id, scope=scope)
         # Someone else claimed it between the read above and this UPDATE; the
         # conditional UPDATE is the actual concurrency-safety mechanism — re-fetch
@@ -317,6 +341,8 @@ def claim_task(
             actor=actor,
             session_id=session_id,
         )
+        if starts:
+            _start_claimed_task(conn, task_id, actor, session_id)
         return require_task(conn, task_id, scope=scope)
 
     if task.claimed_by is None:
@@ -337,6 +363,8 @@ def claim_task(
         actor=actor,
         session_id=session_id,
     )
+    if starts:
+        _start_claimed_task(conn, task_id, actor, session_id)
     return require_task(conn, task_id, scope=scope)
 
 

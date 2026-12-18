@@ -14,8 +14,9 @@ from mcp_helpers import call_error as _call_error
 
 from corvee.cli.context import corvee_context
 from corvee.config import ProjectConfig
+from corvee.constants import State
 from corvee.db.links import link_tasks
-from corvee.db.tasks import apply_update, insert_task
+from corvee.db.tasks import apply_update, insert_task, unclaim_task
 from corvee.mcp.server import build_server
 from corvee.mcp.server_config import ServerConfig
 
@@ -31,6 +32,23 @@ class TestTaskClaim:
     def test_claims_the_task(self, app: MCPServer, task_id: str) -> None:
         result = _call(app, "task_claim", ref=task_id, session_id="sess-1")
         assert result["claimed_by"] == "agent:test"
+
+    def test_claiming_an_open_task_also_starts_it(self, app: MCPServer, task_id: str) -> None:
+        result = _call(app, "task_claim", ref=task_id, session_id="sess-1")
+        assert result["state"] == "in_progress"
+
+    @pytest.mark.parametrize("state", ["blocked", "review"])
+    def test_claiming_a_non_open_task_leaves_its_state_unchanged(
+        self, app: MCPServer, task_id: str, state: State
+    ) -> None:
+        task_pk = int(task_id.removeprefix("TASK-"))
+        with corvee_context(scope="local", actor="agent:test", session_id=None) as ctx:
+            apply_update(ctx.conn, task_pk, "agent:test", state="in_progress")
+            apply_update(ctx.conn, task_pk, "agent:test", state=state)
+            unclaim_task(ctx.conn, task_pk, "agent:test")
+
+        result = _call(app, "task_claim", ref=task_id, session_id="sess-1")
+        assert result["state"] == state
 
     def test_conflict_with_another_claimant_gives_a_claim_conflict_error(
         self, app: MCPServer, task_id: str

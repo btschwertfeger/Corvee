@@ -17,7 +17,7 @@ from corvee.output import emit_tasks
 EPILOG = """\
 \b
 Examples:
-Reserve a task without starting it (use `task start` to begin work):
+Claim an open task and move it to in_progress in one step:
   corvee task claim TASK-14
 See who now holds it and since when, which the default table drops:
   corvee task claim 14 -o wide

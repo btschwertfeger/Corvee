@@ -48,8 +48,12 @@ at creation. See the
 ## What a claim means
 
 A claim means "an actor is working on this right now," not an assignment
-and not a reservation. `corvee task add` never claims the task it creates. An
-actor that stops work without finishing calls `corvee task unclaim`. Claims
+and not a reservation. Claiming an `open` task makes that literal: the
+claim and the move to `in_progress` are the same atomic write, so a task
+never sits claimed without showing it's actively worked. A task already
+`blocked`, `review`, or `in_progress` is left exactly where it is.
+`corvee task add` never claims the task it creates. An actor that stops
+work without finishing calls `corvee task unclaim`. Claims
 never expire on their own (no TTL, no heartbeat, since a
 connect-do-work-close CLI has no notion of liveness), but staleness is
 surfaced: `corvee task
