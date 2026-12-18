@@ -218,10 +218,10 @@ spec](https://github.com/btschwertfeger/Corvee/blob/master/openspec/specs/task-l
 | `brief` | no | Session-start snapshot: mine, ready, stale, facts, labels |
 | `log` | no | What changed across tasks and facts, newest first (default 20 events) |
 | `task_add` | yes | File a new task (never claims it) |
-| `task_claim` | yes | Claim a task (`force` to steal someone else's) |
+| `task_claim` | yes | Claim a task, starting it if `open` (`force` to steal someone else's) |
 | `task_unclaim` | yes | Release a claim (`force` to release someone else's stale one) |
 | `task_comment` | yes | Leave a note on a task |
-| `task_start` | yes | Claim and move to `in_progress` |
+| `task_start` | yes | Resume a task paused back to `open` while still claimed |
 | `task_done` | yes | Move to `done` |
 | `task_cancel` | yes | Move to `cancelled` |
 | `task_review` | yes | Move to `review`, keeping the current claim |

@@ -19,7 +19,7 @@ full.
 cd ~/src/my-project
 corvee init
 corvee task add "Fix the flaky auth test" --type bug --description "repro: make test twice"
-corvee task start TASK-1
+corvee task claim TASK-1
 corvee task comment TASK-1 "root cause: the retry loop has no backoff"
 corvee task update TASK-1 --state done
 ```
@@ -29,7 +29,7 @@ task at once:
 
 ```bash
 corvee --actor agent:claude --session-id session-42 task mine -o json
-corvee --actor agent:claude --session-id session-42 task start TASK-14 -o json
+corvee --actor agent:claude --session-id session-42 task claim TASK-14 -o json
 ```
 
 ## Research

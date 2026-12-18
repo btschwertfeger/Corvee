@@ -56,6 +56,11 @@ class TestTaskStart:
         """`--force` steals another actor's claim and starts the task anyway."""
         task_id = add_task("task")
         runner.invoke(cli, ["task", "claim", task_id])
+        # Pause back to open while still claimed, so the subsequent --force
+        # steal below actually changes `state` instead of landing on a
+        # transient no-op (the task would otherwise already be in_progress
+        # from the claim above, matching the requested state).
+        runner.invoke(cli, ["task", "update", task_id, "--state", "open"])
 
         monkeypatch.setenv("CORVEE_ACTOR", "agent:other")
         result = runner.invoke(cli, ["task", "start", task_id, "--force", "-o", "json"])

@@ -17,7 +17,7 @@ from corvee.output import emit_tasks
 EPILOG = """\
 \b
 Examples:
-Claim a task and move it to in_progress in one call:
+Resume a task you paused back to open while still claimed:
   corvee task start TASK-14
 Start it and get the result as JSON:
   corvee task start 14 -o json

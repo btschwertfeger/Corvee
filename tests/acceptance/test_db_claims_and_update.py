@@ -8,6 +8,7 @@ import sqlite3
 
 import pytest
 
+from corvee.constants import State
 from corvee.db.events import get_task_events
 from corvee.db.tasks import apply_update, claim_task, insert_task, require_task, unclaim_task
 from corvee.errors import ClaimConflictError, GuardViolationError
@@ -49,6 +50,47 @@ class TestClaimTask:
         claim_task(conn, task.id, "agent:a")
         stolen = claim_task(conn, task.id, "agent:b", force=True)
         assert stolen.claimed_by == "agent:b"
+
+    def test_fresh_claim_on_an_open_task_starts_it(self, conn: sqlite3.Connection) -> None:
+        """Claiming a fresh, open task also moves it to in_progress, in the same transaction."""
+        task = insert_task(conn, title="t")
+        claimed = claim_task(conn, task.id, "agent:a")
+        assert claimed.state == "in_progress"
+
+    def test_repeat_claim_on_a_still_open_task_starts_it(self, conn: sqlite3.Connection) -> None:
+        """A heartbeat claim also starts the task if it's still open (e.g. paused back
+        to open with `task update --state open` while the claim stayed).
+        """
+        task = insert_task(conn, title="t")
+        claim_task(conn, task.id, "agent:a")
+        apply_update(conn, task.id, "agent:a", state="open")
+        second = claim_task(conn, task.id, "agent:a")
+        assert second.state == "in_progress"
+
+    def test_forced_steal_of_an_open_task_starts_it(self, conn: sqlite3.Connection) -> None:
+        """A --force steal of an open task also starts it for the new claimant."""
+        task = insert_task(conn, title="t")
+        claim_task(conn, task.id, "agent:a")
+        apply_update(conn, task.id, "agent:a", state="open")
+        stolen = claim_task(conn, task.id, "agent:b", force=True)
+        assert stolen.claimed_by == "agent:b"
+        assert stolen.state == "in_progress"
+
+    @pytest.mark.parametrize("state", ["blocked", "review", "in_progress"])
+    def test_claiming_a_non_open_task_leaves_its_state_unchanged(
+        self, conn: sqlite3.Connection, state: State
+    ) -> None:
+        """A fresh claim on a task already blocked, in review, or in_progress
+        never re-triggers the auto-start -- only a stored state of open does.
+        """
+        task = insert_task(conn, title="t")
+        apply_update(conn, task.id, "agent:a", state="in_progress")
+        if state != "in_progress":
+            apply_update(conn, task.id, "agent:a", state=state)
+        unclaim_task(conn, task.id, "agent:a")
+
+        claimed = claim_task(conn, task.id, "agent:a")
+        assert claimed.state == state
 
     def test_a_done_task_raises_guard_violation(self, conn: sqlite3.Connection) -> None:
         """Claiming an already-done task is rejected rather than leaving a stray,
@@ -305,7 +347,7 @@ class TestApplyUpdateParentChildGuardAndCascade:
         with pytest.raises(ClaimConflictError) as excinfo:
             apply_update(conn, parent.id, "agent:a", state="cancelled", cascade=True)
         assert excinfo.value.extra["claimed_by"] == "agent:b"
-        assert require_task(conn, child.id).state == "open"
+        assert require_task(conn, child.id).state == "in_progress"
         assert require_task(conn, child.id).claimed_by == "agent:b"
 
     def test_cascade_with_force_steals_descendant_claimed_by_another_actor(

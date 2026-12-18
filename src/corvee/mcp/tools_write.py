@@ -74,7 +74,9 @@ def register_write_tools(app: MCPServer, config: ServerConfig, worker: DbWorker)
             bool, Field(description="Steal a claim currently held by another actor.")
         ] = False,
     ) -> dict[str, Any]:
-        """Claim a task (TASK-<n>, TASK-GLOBAL-<n>, or a bare integer).
+        """Claim a task (TASK-<n>, TASK-GLOBAL-<n>, or a bare integer). Claiming
+        an `open` task also moves it to `in_progress`, in the same call; a
+        task already `blocked`, `review`, or `in_progress` keeps its state.
         `force` steals a claim held by another actor. `session_id` defaults
         to this server's own session id if omitted.
         """
@@ -155,9 +157,13 @@ def register_write_tools(app: MCPServer, config: ServerConfig, worker: DbWorker)
 
     @app.tool(structured_output=True)
     async def task_start(ref: TaskRefArg, session_id: SessionIdArg = None) -> dict[str, Any]:
-        """Claim (if unclaimed) and move to in_progress in one call. To take
-        over a stale claim first, call `task_claim(force=true)`.
-        `session_id` defaults to this server's own session id if omitted.
+        """Move a task to in_progress: resumes it if the caller already holds
+        the claim but moved it out of in_progress (e.g. paused back to `open`
+        with `task_update`), without re-claiming it. `task_claim` already
+        starts an `open` task on its own, so `task_start` is mainly for
+        resuming a paused claim rather than the initial claim. To take over a
+        stale claim first, call `task_claim(force=true)`. `session_id`
+        defaults to this server's own session id if omitted.
         """
 
         def _fetch() -> dict[str, Any]:

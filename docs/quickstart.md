@@ -106,8 +106,7 @@ corvee task mine -o json                             # what am I already working
 corvee task ready -o json                            # what could I start right now?
 corvee task search "auth token" -o json              # does a task for this exist already?
 corvee task add "Fix the flaky auth test" --description "..." -o json  # file one if not
-corvee task claim TASK-14 -o json                    # reserve it, state stays open
-corvee task start TASK-14 -o json                    # begin work, moves it to in_progress
+corvee task claim TASK-14 -o json                    # claims it and moves it to in_progress
 corvee task comment TASK-14 "found the root cause" -o json
 corvee task update TASK-14 --state done -o json      # finish it, claim clears automatically
 ```
@@ -192,10 +191,9 @@ referenced: (none)
 events:
   2026-09-15T06:28:27.641Z  agent:claude  created  Fix the flaky auth test
   2026-09-15T06:28:27.683Z  agent:claude  field_change  claimed_by: None -> agent:claude
-  2026-09-15T06:28:27.725Z  agent:claude  field_change  claimed_at: 2026-09-15T06:28:27.683Z -> 2026-09-15T06:28:27.725Z
-  2026-09-15T06:28:27.725Z  agent:claude  field_change  state: open -> in_progress
+  2026-09-15T06:28:27.683Z  agent:claude  field_change  state: open -> in_progress
   2026-09-15T06:28:27.768Z  agent:claude  comment  Root cause: the retry loop doesn't back off, so it hammers the endpoint before the rate limiter resets.
-  2026-09-15T06:28:27.810Z  agent:claude  field_change  claimed_at: 2026-09-15T06:28:27.769Z -> 2026-09-15T06:28:27.810Z
+  2026-09-15T06:28:27.810Z  agent:claude  field_change  claimed_at: 2026-09-15T06:28:27.683Z -> 2026-09-15T06:28:27.810Z
   2026-09-15T06:28:27.810Z  agent:claude  field_change  state: in_progress -> done
   2026-09-15T06:28:27.810Z  agent:claude  field_change  claimed_by: agent:claude -> None
 ```
