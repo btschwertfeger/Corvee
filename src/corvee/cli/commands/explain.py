@@ -45,7 +45,7 @@ piece is actually done, no way to split the batch across agents. A
 see below.
 
 Resuming beats starting something new:
-  corvee brief -o json                          # mine + ready + stale + facts + labels
+  corvee brief -o json                          # mine + ready + stale + facts + labels + stages
   corvee task mine -o json                      # what am I already working on?
   corvee log --since 1d -o json                 # what did other actors change meanwhile?
 
@@ -80,6 +80,12 @@ one `--parent` child each, not bundled into that task's own description:
   corvee task add "Fix citation" --parent TASK-9 -o json
 `corvee task tree TASK-9` then shows the whole batch nested, and
 `corvee task list --parent TASK-9` shows just the direct children.
+
+A project-defined phase (literature review, drafting, deploy, ...) is a
+label too, by convention: `stage/<name>`, e.g. `stage/drafting`. Check
+`corvee brief`'s own `stages` section (split out from `labels`) for this
+project's current vocabulary before inventing a new one — a typo'd stage
+name silently creates an unrelated label, same as any other.
 
 Claims: `task claim` fails if another actor already holds the task,
 unless --force; re-claiming your own hold refreshes it, and one gone

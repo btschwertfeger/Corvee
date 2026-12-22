@@ -161,14 +161,22 @@ def facts_section(
     return [f.to_dict() for f in facts[:FACTS_LIMIT]]
 
 
+STAGE_LABEL_PREFIX = "stage/"
+
+
 def labels_section(
     *,
     actor: str | None = None,
     project_db_path: Path | None = None,
     has_project: bool | None = None,
-) -> list[dict[str, Any]]:
-    """The local project's label vocabulary — never merged across scope,
-    the same restriction `task labels` already has (`local-global-scope` spec).
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """The local project's label vocabulary, split into ordinary labels and
+    `stage/<name>`-prefixed ones — never merged across scope, the same
+    restriction `task labels` already has (`local-global-scope` spec).
+
+    Stages are a labeling convention, not a separate schema concept, but an
+    agent scanning `brief` at session start needs to tell a project's stage
+    vocabulary apart from its ordinary tags without parsing names itself.
 
     Empty, not an error, when no local project resolves — `brief`'s other
     three sections already degrade the same way for a purely-global call
@@ -181,10 +189,15 @@ def labels_section(
     """
     available = project_exists() if has_project is None else has_project
     if not available:
-        return []
+        return [], []
     with corvee_context(write=False, actor=actor, project_db_path=project_db_path) as ctx:
         rows = list_labels_with_counts(ctx.conn)
-    return [{"name": name, "task_count": count} for name, count in rows]
+    labels = []
+    stages = []
+    for name, count in rows:
+        entry = {"name": name, "task_count": count}
+        (stages if name.startswith(STAGE_LABEL_PREFIX) else labels).append(entry)
+    return labels, stages
 
 
 @click.command(epilog=EPILOG)
@@ -194,16 +207,20 @@ def brief(scope_filter: str, output_format: str) -> None:
     """Session-start snapshot: claimed and ready tasks, stale claims, newest facts, labels.
 
     Combines `task mine`, `task ready`, `task list --stale`, the newest
-    `fact list` rows and `task labels` into one read-only call.
+    `fact list` rows and `task labels` into one read-only call. `task
+    labels` is split into `labels` and `stages` -- a label named
+    `stage/<name>` counts toward `stages` instead.
     """
     output = narrow_output_format(output_format)
     scope = narrow_scope_filter(scope_filter)
+    labels, stages = labels_section()
     sections = {
         "mine": mine_section(scope),
         "ready": ready_section(scope),
         "stale": stale_section(scope),
         "facts": facts_section(scope),
-        "labels": labels_section(),
+        "labels": labels,
+        "stages": stages,
     }
     if output == "json":
         click.echo(json.dumps(sections))
@@ -216,6 +233,7 @@ def brief(scope_filter: str, output_format: str) -> None:
     ]
     if sections["facts"]:
         blocks.append(f"facts:\n{fact_table(sections['facts'], output=output)}")
-    if sections["labels"]:
-        blocks.append(f"labels:\n{render_table(sections['labels'], fields=('name', 'task_count'))}")
+    for name in ("labels", "stages"):
+        if sections[name]:
+            blocks.append(f"{name}:\n{render_table(sections[name], fields=('name', 'task_count'))}")
     click.echo("\n\n".join(blocks))
