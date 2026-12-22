@@ -45,16 +45,22 @@ class TestExplain:
         assert "One task per" in result.output
         assert "umbrella task" in result.output
 
-    def test_teaches_task_start_and_that_claim_alone_does_not_start(
+    def test_teaches_that_claim_starts_and_task_start_resumes_a_paused_claim(
         self, runner: CliRunner
     ) -> None:
-        """The cheat sheet's task lifecycle uses `task start` to begin work and
-        says a bare `task claim` leaves the task `open`, so an agent that
-        claims a task doesn't stop short of moving it to `in_progress`.
+        """The cheat sheet's worked example shows `task claim` alone moving an
+        open task straight to `in_progress`, with no separate `task start`
+        call in that flow, and separately describes `task start`'s narrowed
+        role: resuming a task paused back to `open` while still claimed.
         """
         result = runner.invoke(cli, ["explain"])
-        assert "corvee task start TASK-14" in result.output
-        assert "claim` alone leaves the task `open`" in result.output
+        claim_line = next(
+            line for line in result.output.splitlines() if "corvee task claim TASK-14" in line
+        )
+        assert "in_progress" in claim_line
+        assert "corvee task start TASK-14" not in result.output
+        assert "task start` is for resuming" in result.output
+        assert "paused back to `open`" in result.output
 
     def test_nudges_non_default_type_priority_and_relations(self, runner: CliRunner) -> None:
         """The cheat sheet nudges away from always leaving --type/--priority at

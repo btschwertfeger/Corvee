@@ -154,6 +154,7 @@ class TestOtherViews:
     ) -> None:
         _, blocked = blocked_pair
         runner.invoke(cli, ["task", "claim", blocked])
+        runner.invoke(cli, ["task", "update", blocked, "--state", "open"])
         output = runner.invoke(cli, ["brief", *output_flag]).output
         assert "blocked*" in output
         assert "['" not in output
@@ -165,6 +166,7 @@ class TestOtherViews:
     ) -> None:
         _, blocked = blocked_pair
         runner.invoke(cli, ["task", "claim", blocked])
+        runner.invoke(cli, ["task", "update", blocked, "--state", "open"])
         assert "blocked*" in runner.invoke(cli, command).output
 
     def test_wide_list_shows_comma_joined_blocked_by(

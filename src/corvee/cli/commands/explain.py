@@ -29,9 +29,12 @@ research task, a writeup, a document review, anything worth resuming.
 Before starting, `task add` it (with --description) and `task claim` it —
 filing a task once the work is already done gives a resuming session
 nothing to resume from, which is the one thing this tool exists to
-prevent. The same applies to facts: `fact add`/`fact verify` a claim the
-moment you establish it (from research, a source, a computed result — not
-only code), not batched in at the end of a session.
+prevent. Claiming an open task also moves it to `in_progress`, in the
+same call; `task start` is for resuming a task you paused back to `open`
+with `task update --state open` while keeping the claim, not for the
+initial claim. The same applies to facts: `fact add`/`fact verify` a
+claim the moment you establish it (from research, a source, a computed
+result — not only code), not batched in at the end of a session.
 
 TASKS
 
@@ -51,15 +54,13 @@ Check before you file, and see what's startable right now:
   corvee task search "auth token" -o json       # does a task for this exist already?
   corvee task list --fields id,title -o json    # cheap session-start overview
 
-File it, claim it, start it, then work it — in that order, every time.
-Claiming reserves the task, and `task claim` alone leaves the task `open`,
-so nothing shows that anyone is working on it. `task start` moves it to
-in_progress once work begins, and claims it first if you haven't. Comment
-before marking done, since a task with no start and no comment leaves
-nothing for a resuming session (yours or another agent's) to pick up from.
+File it and claim it, then work it — in that order, every time. Claiming
+an open task also starts it, in one step; nothing more to call before
+you're actually working. Comment before marking done, since a task with
+no comment leaves nothing for a resuming session (yours or another
+agent's) to pick up from.
   corvee task add "Fix the flaky auth test" --description "..." -o json
-  corvee task claim TASK-14 -o json
-  corvee task start TASK-14 -o json
+  corvee task claim TASK-14 -o json           # now in_progress
   corvee task comment TASK-14 "found the root cause, writing a fix" -o json
   corvee task update TASK-14 --state done -o json
   corvee task show TASK-14 -o json            # full detail, incl. the timeline
