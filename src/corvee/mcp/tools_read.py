@@ -101,7 +101,8 @@ def register_read_tools(app: MCPServer, config: ServerConfig, worker: DbWorker) 
         """Session-start snapshot in one call: tasks claimed by (or assigned
         and unclaimed to) this actor, up to 5 ready-to-start tasks, tasks
         whose claim has gone stale, the 5 newest facts, and the project's
-        label vocabulary. Read-only.
+        label vocabulary (split into `labels` and `stage/<name>` `stages`).
+        Read-only.
         """
 
         def _fetch() -> dict[str, Any]:
@@ -110,6 +111,9 @@ def register_read_tools(app: MCPServer, config: ServerConfig, worker: DbWorker) 
                 require_scope_available(config, "local")
             db_path = project_db_path(config)
             local_available = config.project is not None
+            labels, stages = labels_section(
+                actor=config.actor, project_db_path=db_path, has_project=local_available
+            )
             return {
                 "mine": mine_section(
                     scope_filter,
@@ -135,9 +139,8 @@ def register_read_tools(app: MCPServer, config: ServerConfig, worker: DbWorker) 
                     project_db_path=db_path,
                     local_available=local_available,
                 ),
-                "labels": labels_section(
-                    actor=config.actor, project_db_path=db_path, has_project=local_available
-                ),
+                "labels": labels,
+                "stages": stages,
             }
 
         return await run_tool(worker, _fetch)

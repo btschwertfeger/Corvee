@@ -22,7 +22,14 @@ class TestBrief:
         result = runner.invoke(cli, ["brief", "-o", "json"])
         assert result.exit_code == 0
         payload = json.loads(result.output)
-        assert payload == {"mine": [], "ready": [], "stale": [], "facts": [], "labels": []}
+        assert payload == {
+            "mine": [],
+            "ready": [],
+            "stale": [],
+            "facts": [],
+            "labels": [],
+            "stages": [],
+        }
 
     def test_combines_mine_ready_and_stale(
         self,
@@ -147,6 +154,36 @@ class TestBrief:
         assert "labels:" in result.output
         assert "api" in result.output
 
+    def test_stage_prefixed_labels_are_split_into_their_own_section(
+        self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
+    ) -> None:
+        """A `stage/<name>` label is a labeling convention, not new schema -- but an
+        agent scanning `brief` needs to tell a project's stage vocabulary apart from
+        its ordinary tags at a glance, so it gets counted separately from `labels`.
+        """
+        task_id = add_task("tagged")
+        runner.invoke(cli, ["task", "label", task_id, "--add", "api"])
+        runner.invoke(cli, ["task", "label", task_id, "--add", "stage/drafting"])
+
+        result = runner.invoke(cli, ["brief", "-o", "json"])
+        payload = json.loads(result.output)
+        assert payload["labels"] == [{"name": "api", "task_count": 1}]
+        assert payload["stages"] == [{"name": "stage/drafting", "task_count": 1}]
+
+    def test_plain_text_stages_section(
+        self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
+    ) -> None:
+        """Plain-text output includes a stages: section, separate from labels:,
+        when a stage-prefixed label exists.
+        """
+        task_id = add_task("tagged")
+        runner.invoke(cli, ["task", "label", task_id, "--add", "stage/drafting"])
+
+        result = runner.invoke(cli, ["brief"])
+        assert "stages:" in result.output
+        assert "stage/drafting" in result.output
+        assert "labels:" not in result.output
+
 
 class TestBriefFacts:
     def test_facts_are_the_newest_five_newest_first(
@@ -218,7 +255,7 @@ class TestBriefFacts:
         """With nothing to show, no section header prints, `facts:` included."""
         result = runner.invoke(cli, ["brief"])
         assert result.exit_code == 0
-        for header in ("mine:", "ready:", "stale:", "facts:", "labels:"):
+        for header in ("mine:", "ready:", "stale:", "facts:", "labels:", "stages:"):
             assert header not in result.output
 
     def test_plain_text_facts_section_sits_between_stale_and_labels(
