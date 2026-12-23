@@ -29,8 +29,8 @@ separate, unrelated re-verification-aging concept and stays untouched.
   only input.
 - **BREAKING**: Remove `brief`'s `stale` section (`--scope`-merged tasks
   whose claim has gone quiet) from both CLI table/JSON output and the MCP
-  `brief` tool's structured result. `brief` now composes four sections
-  (`mine`, `ready`, `facts`, `labels`), not five.
+  `brief` tool's structured result. The remaining keys are `mine`, `ready`,
+  `facts`, `labels`, and `stages`.
 - Update `docs/concurrency.md`'s "What a claim means" section: drop the
   "but staleness is surfaced" half, keep "claims never expire on their own".
 - Update the `explain` cheat sheet's Claims paragraph to drop the "goes
@@ -54,10 +54,16 @@ separate, unrelated re-verification-aging concept and stays untouched.
   `--stale` window's claim-counting half; drop the `shared_actor_sessions`
   finding kind and its requirement/scenario entirely; `facts.stale` and its
   own window behavior are untouched.
-- `session-brief`: `brief` composes four sections, not five; drop `stale`
-  from the JSON key list, the capped/fixed-cutoff requirement's `stale`
-  half, the `--scope`-follows-`task-list` requirement's `stale` mention,
-  and the plain-text section-header list.
+- `session-brief`: drop `stale` from the JSON key list, the
+  capped/fixed-cutoff requirement, the `--scope`-follows-`task-list`
+  requirement, and the plain-text section-header list. Record the shipped
+  `stages` key, which the spec does not mention yet.
+- `mcp-tools`: the `brief` tool's section list drops `stale` and names
+  `stages`.
+- `cli-conventions`: the bad-duration scenario and the `-S` collision note
+  no longer cite `task list --stale`.
+- `facts`: `fact list --stale` states its own default and duration syntax
+  instead of pointing at `task list --stale`.
 - `explain-command`: "Claims and output conventions" drops the "claim goes
   stale after 4h" wording requirement; its scenario no longer expects that
   mention.

@@ -2,20 +2,17 @@
 
 ## RENAMED Requirements
 
-- FROM: `### Requirement: `brief` composes five sections`
-- TO: `### Requirement: `brief` composes four sections`
-
 - FROM: `### Requirement: `ready` is capped and `stale` is fixed`
 - TO: `### Requirement: `ready` is capped`
 
 ## MODIFIED Requirements
 
-### Requirement: `brief` composes four sections
-`corvee brief [--scope local|global|all] [-o table|wide|json]` SHALL combine `task mine`, `task ready`, `fact list`, and `task labels` in one read-only call, with no query logic of its own. With `-o json` it SHALL return one object with the keys `mine`, `ready`, `facts`, and `labels`, each holding the same row shape as its source command.
+### Requirement: `brief` composes five sections
+`corvee brief [--scope local|global|all] [-o table|wide|json]` SHALL combine `task mine`, `task ready`, `fact list`, and `task labels` in one read-only call, with no query logic of its own. With `-o json` it SHALL return one object with the keys `mine`, `ready`, `facts`, `labels`, and `stages`. `stages` SHALL hold the labels named `stage/<name>`, and `labels` all others.
 
 #### Scenario: JSON keys
 - **WHEN** `corvee brief -o json` runs
-- **THEN** stdout is an object with `mine`, `ready`, `facts`, and `labels` arrays
+- **THEN** stdout is an object with `mine`, `ready`, `facts`, `labels`, and `stages` arrays
 
 ### Requirement: `ready` is capped
 The `ready` section SHALL be capped at 5 rows and SHALL NOT be configurable through a flag. A caller wanting more uses `task ready --limit`.
@@ -31,8 +28,17 @@ The `ready` section SHALL be capped at 5 rows and SHALL NOT be configurable thro
 - **WHEN** `corvee brief --scope global` runs in an uninitialized directory
 - **THEN** the exit code is 0
 
+### Requirement: `labels` is local-only
+`labels` and `stages` SHALL come from the local project regardless of `--scope`, since labels do not merge across scope. When no local project resolves each SHALL be an empty list rather than an error.
+
+The sections let an agent see the existing label vocabulary before inventing a new label.
+
+#### Scenario: No project
+- **WHEN** `corvee brief -o json` runs where no project resolves
+- **THEN** `labels` is `[]` and the exit code is 0
+
 ### Requirement: Plain-text output omits empty sections
-Plain-text output SHALL render labeled `mine:`, `ready:`, `facts:`, and `labels:` sections, each as the same fixed-width table its source command uses. A section with zero rows SHALL be omitted entirely instead of printing a header over an empty table.
+Plain-text output SHALL render labeled `mine:`, `ready:`, `facts:`, `labels:`, and `stages:` sections, each as a fixed-width table. A section with zero rows SHALL be omitted entirely instead of printing a header over an empty table.
 
 #### Scenario: Clean backlog
 - **WHEN** nothing is claimed or ready and no facts or labels exist

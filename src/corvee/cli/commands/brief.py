@@ -6,7 +6,6 @@
 
 import json
 import sqlite3
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -18,7 +17,6 @@ from corvee.cli.params import output_option
 from corvee.cli.scope import fetch_merged, sort_facts, sort_tasks
 from corvee.config import project_exists
 from corvee.constants import (
-    DEFAULT_STALE_DURATION,
     LIST_TABLE_DEFAULT_FIELDS,
     LIST_TABLE_WIDE_FIELDS,
     SCOPE_FILTERS,
@@ -30,9 +28,8 @@ from corvee.constants import (
 from corvee.db.events import get_last_comment
 from corvee.db.facts import FactFilter, list_facts
 from corvee.db.labels import list_labels_with_counts
-from corvee.db.tasks import TaskFilter, TaskRow, list_tasks, mine_tasks, ready_tasks
+from corvee.db.tasks import TaskRow, mine_tasks, ready_tasks
 from corvee.output import fact_table, render_table, task_plain_text_row
-from corvee.timeutil import parse_duration, timestamp
 
 READY_LIMIT = 5
 FACTS_LIMIT = 5
@@ -115,30 +112,6 @@ def ready_section(
     return [t.to_dict() for t in tasks[:READY_LIMIT]]
 
 
-def stale_section(
-    scope_filter: ScopeFilter,
-    *,
-    actor: str | None = None,
-    project_db_path: Path | None = None,
-    local_available: bool | None = None,
-) -> list[dict[str, Any]]:
-    """Tasks whose claim has gone stale. See `mine_section` for the
-    `actor`/`project_db_path`/`local_available` parameters.
-    """
-    cutoff = timestamp(datetime.now(UTC) - parse_duration(DEFAULT_STALE_DURATION))
-    filt = TaskFilter(stale_before=cutoff)
-    tasks = sort_tasks(
-        fetch_merged(
-            scope_filter,
-            lambda conn, s: list_tasks(conn, filt, scope=s),
-            actor=actor,
-            project_db_path=project_db_path,
-            local_available=local_available,
-        )
-    )
-    return [t.to_dict() for t in tasks]
-
-
 def facts_section(
     scope_filter: ScopeFilter,
     *,
@@ -204,12 +177,12 @@ def labels_section(
 @click.option("--scope", "-s", "scope_filter", type=click.Choice(SCOPE_FILTERS), default="all")
 @output_option(wide=True)
 def brief(scope_filter: str, output_format: str) -> None:
-    """Session-start snapshot: claimed and ready tasks, stale claims, newest facts, labels.
+    """Session-start snapshot: claimed and ready tasks, newest facts, labels.
 
-    Combines `task mine`, `task ready`, `task list --stale`, the newest
-    `fact list` rows and `task labels` into one read-only call. `task
-    labels` is split into `labels` and `stages` -- a label named
-    `stage/<name>` counts toward `stages` instead.
+    Combines `task mine`, `task ready`, the newest `fact list` rows and
+    `task labels` into one read-only call. `task labels` is split into
+    `labels` and `stages` -- a label named `stage/<name>` counts toward
+    `stages` instead.
     """
     output = narrow_output_format(output_format)
     scope = narrow_scope_filter(scope_filter)
@@ -217,7 +190,6 @@ def brief(scope_filter: str, output_format: str) -> None:
     sections = {
         "mine": mine_section(scope),
         "ready": ready_section(scope),
-        "stale": stale_section(scope),
         "facts": facts_section(scope),
         "labels": labels,
         "stages": stages,
@@ -228,7 +200,7 @@ def brief(scope_filter: str, output_format: str) -> None:
     task_columns = LIST_TABLE_WIDE_FIELDS if output == "wide" else LIST_TABLE_DEFAULT_FIELDS
     blocks = [
         f"{name}:\n{render_table(plain_rows, default_fields=task_columns)}"
-        for name in ("mine", "ready", "stale")
+        for name in ("mine", "ready")
         if (plain_rows := [task_plain_text_row(row) for row in sections[name]])
     ]
     if sections["facts"]:

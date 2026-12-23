@@ -280,27 +280,26 @@ class TestList:
         result = runner.invoke(cli, ["task", "list", "--unclaimed", "-o", "json"])
         assert [t["id"] for t in json.loads(result.output)] == [unclaimed_id]
 
-    def test_stale_filters_to_claims_older_than_the_duration(
+    def test_has_no_stale_filter(self, runner: CliRunner, project: ProjectConfig) -> None:
+        """Claims cannot be filtered by age, so --stale is an unknown option."""
+        result = runner.invoke(cli, ["task", "list", "--stale"])
+        assert result.exit_code == 2
+
+    def test_old_claim_stays_exactly_as_claimed(
         self,
         runner: CliRunner,
         project: ProjectConfig,
         conn: sqlite3.Connection,
         add_task: Callable[[str], str],
     ) -> None:
-        """--stale only returns tasks claimed before the cutoff, not unclaimed ones."""
-        stale_id = add_task("stale claim")
-        fresh_id = add_task("fresh claim")
-        add_task("never claimed")
-        runner.invoke(cli, ["task", "claim", stale_id])
-        runner.invoke(cli, ["task", "claim", fresh_id])
-        conn.execute(
-            "UPDATE tasks SET claimed_at = '2020-01-01T00:00:00.000Z' WHERE id = ?",
-            (int(stale_id.removeprefix("TASK-")),),
-        )
+        """A claim never expires, however long ago it was last asserted."""
+        task_id = add_task("old claim")
+        runner.invoke(cli, ["task", "claim", task_id])
+        conn.execute("UPDATE tasks SET claimed_at = '2000-01-01T00:00:00.000Z'")
         conn.commit()
 
-        result = runner.invoke(cli, ["task", "list", "--stale", "1h", "-o", "json"])
-        assert [t["id"] for t in json.loads(result.output)] == [stale_id]
+        result = runner.invoke(cli, ["task", "list", "-o", "json"])
+        assert [t["claimed_by"] for t in json.loads(result.output)] == ["agent:test"]
 
     def test_limit_truncates_the_merged_result(
         self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]

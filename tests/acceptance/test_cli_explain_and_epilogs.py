@@ -65,6 +65,11 @@ class TestExplain:
         )
         assert "in_progress" in claim_line
 
+    def test_says_nothing_about_stale_claims(self, runner: CliRunner) -> None:
+        """Claims never go stale, so the task half of the cheat sheet never says so."""
+        output = runner.invoke(cli, ["explain"]).output
+        assert "stale" not in output[: output.index("\nFACTS\n")]
+
     def test_nudges_non_default_type_priority_and_relations(self, runner: CliRunner) -> None:
         """The cheat sheet nudges away from always leaving --type/--priority at
         their defaults, and toward `task link --relation` for real dependencies.
