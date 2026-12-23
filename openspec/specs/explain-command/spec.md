@@ -112,9 +112,9 @@ The default `4h` window is shorter than most facts live, so the example gives a 
 - **WHEN** `corvee explain` runs
 - **THEN** the `FACTS` section shows `fact list --stale` with a duration of days and mentions re-verifying with `fact verify`
 
-### Requirement: Claims and output conventions
-The block SHALL say a claim goes stale after 4h of silence and that re-running `task claim` refreshes it. It SHALL state that `-o json` is always passed and yields an array on stdout or an `{"error": {"code": ...}}` object on stderr, and SHALL point to `corvee <command> --help` for flags.
+### Requirement: Output conventions
+The block SHALL say that re-running `task claim` on a task already held refreshes it. It SHALL state that `-o json` is always passed and yields an array on stdout or an `{"error": {"code": ...}}` object on stderr, and SHALL point to `corvee <command> --help` for flags.
 
-#### Scenario: Staleness note
+#### Scenario: Help pointer present
 - **WHEN** `corvee explain` runs
-- **THEN** the text mentions the 4h stale window and the `--help` pointer
+- **THEN** the text points to `corvee <command> --help` for flags

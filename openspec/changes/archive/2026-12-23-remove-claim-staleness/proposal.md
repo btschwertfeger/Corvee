@@ -15,7 +15,7 @@ an explicit `task unclaim` or a deliberate `--force` steal.
 Fact staleness (`fact list --stale`, `doctor`'s `facts.stale`) is a
 separate, unrelated re-verification-aging concept and stays untouched.
 
-## Changes
+## What Changes
 
 - **BREAKING**: Remove `--stale`/`-i` from `task list`; no duration-based
   claim filter remains.
