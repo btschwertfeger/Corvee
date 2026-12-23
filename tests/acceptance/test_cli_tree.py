@@ -6,6 +6,7 @@
 
 import json
 from collections.abc import Callable
+from typing import Any
 
 from click.testing import CliRunner
 
@@ -15,6 +16,88 @@ from corvee.config import ProjectConfig
 
 def _link(runner: CliRunner, parent: str, child: str) -> None:
     runner.invoke(cli, ["task", "link", parent, child, "--relation", "parent_of"])
+
+
+def _tree(runner: CliRunner, ref: str, *filters: str) -> dict[str, Any]:
+    result = runner.invoke(cli, ["task", "tree", ref, *filters, "-o", "json"])
+    assert result.exit_code == 0, result.output
+    return json.loads(result.output)
+
+
+class TestTaskTreeFilters:
+    def test_state_filter_omits_non_matching_leaves(
+        self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
+    ) -> None:
+        """A descendant that neither matches nor leads to a match is left out."""
+        root = add_task("root")
+        open_child = add_task("open child")
+        done_child = add_task("done child")
+        _link(runner, root, open_child)
+        _link(runner, root, done_child)
+        runner.invoke(cli, ["task", "update", done_child, "--state", "done"])
+
+        payload = _tree(runner, root, "--state", "open")
+        assert [c["id"] for c in payload["children"]] == [open_child]
+
+    def test_non_matching_ancestor_stays_as_connector(
+        self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
+    ) -> None:
+        """A match stays reachable through ancestors that do not match, in both output formats."""
+        root = add_task("root")
+        middle = add_task("middle")
+        leaf = add_task("leaf")
+        _link(runner, root, middle)
+        _link(runner, middle, leaf)
+        runner.invoke(cli, ["task", "update", leaf, "--priority", "high"])
+
+        payload = _tree(runner, root, "--priority", "high")
+        assert payload["children"][0]["id"] == middle
+        assert [c["id"] for c in payload["children"][0]["children"]] == [leaf]
+
+        result = runner.invoke(cli, ["task", "tree", root, "--priority", "high"])
+        assert [line.split()[0] for line in result.output.splitlines()] == [root, middle, leaf]
+
+    def test_root_is_shown_even_when_it_does_not_match(
+        self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
+    ) -> None:
+        """The id named on the command line is exempt from the filters."""
+        root = add_task("root")
+
+        payload = _tree(runner, root, "--type", "bug")
+        assert payload["id"] == root
+        assert payload["children"] == []
+
+    def test_repeated_labels_and_other_filters_combine_with_and(
+        self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
+    ) -> None:
+        """A node must satisfy every filter, including every repeated --label."""
+        root = add_task("root")
+        one_label = add_task("one label")
+        both_labels = add_task("both labels")
+        both_labels_bug = add_task("both labels bug")
+        for child in (one_label, both_labels, both_labels_bug):
+            _link(runner, root, child)
+            runner.invoke(cli, ["task", "label", child, "--add", "api"])
+        for child in (both_labels, both_labels_bug):
+            runner.invoke(cli, ["task", "label", child, "--add", "urgent"])
+        runner.invoke(cli, ["task", "update", both_labels_bug, "--type", "bug"])
+
+        payload = _tree(runner, root, "--label", "API", "--label", "urgent", "--type", "bug")
+        assert [c["id"] for c in payload["children"]] == [both_labels_bug]
+
+    def test_state_filter_uses_the_displayed_state_like_task_list(
+        self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
+    ) -> None:
+        """An open task with an open blocker matches `blocked`, not `open`, and prints as stored."""
+        root = add_task("root")
+        child = add_task("child")
+        blocker = add_task("blocker")
+        _link(runner, root, child)
+        runner.invoke(cli, ["task", "link", blocker, child, "--relation", "blocks"])
+
+        assert _tree(runner, root, "--state", "open")["children"] == []
+        blocked = _tree(runner, root, "--state", "blocked")["children"]
+        assert [(c["id"], c["state"]) for c in blocked] == [(child, "open")]
 
 
 class TestTaskTree:
