@@ -18,47 +18,25 @@ class TestBrief:
     def test_empty_project_returns_empty_sections(
         self, runner: CliRunner, project: ProjectConfig
     ) -> None:
-        """A project with nothing claimed, ready, or stale returns empty arrays, not an error."""
+        """A project with nothing claimed or ready returns empty arrays, not an error."""
         result = runner.invoke(cli, ["brief", "-o", "json"])
         assert result.exit_code == 0
         payload = json.loads(result.output)
-        assert payload == {
-            "mine": [],
-            "ready": [],
-            "stale": [],
-            "facts": [],
-            "labels": [],
-            "stages": [],
-        }
+        assert payload == {"mine": [], "ready": [], "facts": [], "labels": [], "stages": []}
 
-    def test_combines_mine_ready_and_stale(
-        self,
-        runner: CliRunner,
-        project: ProjectConfig,
-        conn: sqlite3.Connection,
-        add_task: Callable[[str], str],
+    def test_combines_mine_and_ready(
+        self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
     ) -> None:
-        """One call surfaces the same rows `task mine`/`task ready`/`task list --stale` would."""
+        """One call surfaces the same rows `task mine`/`task ready` would."""
         mine_id = add_task("in progress")
         runner.invoke(cli, ["task", "claim", mine_id])
-        runner.invoke(cli, ["task", "update", mine_id, "--state", "in_progress"])
-
         ready_id = add_task("ready to start")
-
-        stale_id = add_task("stale claim")
-        runner.invoke(cli, ["task", "claim", stale_id])
-        stale_num = stale_id.removeprefix("TASK-")
-        conn.execute(
-            "UPDATE tasks SET claimed_at = '2000-01-01T00:00:00.000Z' WHERE id = ?", (stale_num,)
-        )
-        conn.commit()
 
         result = runner.invoke(cli, ["brief", "-o", "json"])
         assert result.exit_code == 0
         payload = json.loads(result.output)
-        assert {t["id"] for t in payload["mine"]} == {stale_id, mine_id}
+        assert [t["id"] for t in payload["mine"]] == [mine_id]
         assert [t["id"] for t in payload["ready"]] == [ready_id]
-        assert [t["id"] for t in payload["stale"]] == [stale_id]
 
     def test_ready_is_capped_at_five_regardless_of_backlog_size(
         self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
@@ -80,7 +58,6 @@ class TestBrief:
         assert result.exit_code == 0
         assert "ready:" in result.output
         assert "mine:" not in result.output
-        assert "stale:" not in result.output
 
     def test_plain_text_table_uses_the_narrow_default_fields(
         self, runner: CliRunner, project: ProjectConfig
@@ -255,10 +232,10 @@ class TestBriefFacts:
         """With nothing to show, no section header prints, `facts:` included."""
         result = runner.invoke(cli, ["brief"])
         assert result.exit_code == 0
-        for header in ("mine:", "ready:", "stale:", "facts:", "labels:", "stages:"):
+        for header in ("mine:", "ready:", "facts:", "labels:", "stages:"):
             assert header not in result.output
 
-    def test_plain_text_facts_section_sits_between_stale_and_labels(
+    def test_plain_text_facts_section_sits_between_ready_and_labels(
         self, runner: CliRunner, project: ProjectConfig, add_task: Callable[[str], str]
     ) -> None:
         """The facts: section renders after the task sections and before labels:."""

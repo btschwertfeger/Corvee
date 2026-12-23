@@ -110,7 +110,7 @@ Every command SHALL exit with one of these codes.
 Exit 2 SHALL cover a bad flag, an unknown `--fields` name, an invalid state, a cross-namespace id, an id outside the `identifiers` grammar, a malformed `--stale` or `--since` duration, `import` of malformed JSON, a dump missing `schema_version` or carrying a non-integer one, and a dump row with an unknown column.
 
 #### Scenario: Bad duration
-- **WHEN** `corvee task list --stale banana` runs
+- **WHEN** `corvee fact list --stale banana` runs
 - **THEN** the exit code is 2
 
 ### Requirement: Exit 5 covers guard violations
@@ -213,7 +213,7 @@ Every option SHALL have a one-character alias shown in `--help`. The same option
 - **THEN** every option shows a distinct one-character alias
 
 ### Requirement: Uppercase variants resolve in-command collisions
-When two option names in one command collide, the second SHALL take an uppercase variant of the first's letter. These are `--parent`/`-P` beside `--priority`/`-p`, `--blocked-by`/`-B` beside `--blocks`/`-b`, `--state`/`-S` beside `--stale`/`-i` and `--scope`/`-s`, `--status`/`-S` on `fact list`, and `--title`/`-T` beside `--type`/`-t`.
+When two option names in one command collide, the second SHALL take an uppercase variant of the first's letter. These are `--parent`/`-P` beside `--priority`/`-p`, `--blocked-by`/`-B` beside `--blocks`/`-b`, `--state`/`-S` beside `--scope`/`-s`, `--status`/`-S` on `fact list`, and `--title`/`-T` beside `--type`/`-t`.
 
 #### Scenario: Parent alias
 - **WHEN** `corvee task list -P TASK-1` runs

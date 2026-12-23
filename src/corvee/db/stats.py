@@ -19,20 +19,14 @@ def project_stats(conn: sqlite3.Connection, *, stale_before: str | None) -> dict
     Unlike `task list`/`fact list`, every count here is over the whole
     table regardless of state/status — a health check that silently
     excluded done tasks or retracted facts would be lying about project
-    size. `stale_before` is a timestamp cutoff (or None to skip the stale
-    count entirely), the same cutoff `task list --stale` computes.
+    size. `stale_before` is a timestamp cutoff for stale facts (or None to
+    skip that count), the same cutoff `fact list --stale` computes.
     """
     task_total = conn.execute("SELECT COUNT(*) FROM tasks").fetchone()[0]
     by_state = dict.fromkeys(STATES, 0)
     for row in conn.execute("SELECT state, COUNT(*) FROM tasks GROUP BY state"):
         by_state[row[0]] = row[1]
     claimed = conn.execute("SELECT COUNT(*) FROM tasks WHERE claimed_by IS NOT NULL").fetchone()[0]
-    stale = 0
-    if stale_before is not None:
-        stale = conn.execute(
-            "SELECT COUNT(*) FROM tasks WHERE claimed_at IS NOT NULL AND claimed_at < ?",
-            (stale_before,),
-        ).fetchone()[0]
 
     fact_total = conn.execute("SELECT COUNT(*) FROM facts").fetchone()[0]
     by_status = dict.fromkeys(FACT_STATUSES, 0)
@@ -49,7 +43,6 @@ def project_stats(conn: sqlite3.Connection, *, stale_before: str | None) -> dict
             "total": task_total,
             "by_state": by_state,
             "claimed": claimed,
-            "stale": stale,
         },
         "facts": {
             "total": fact_total,
@@ -110,54 +103,11 @@ def _cycles_for_relation(conn: sqlite3.Connection, relation: str) -> list[list[i
     return cycles
 
 
-def _shared_actor_session_findings(
-    conn: sqlite3.Connection, *, scope: Scope, since: str
-) -> list[dict[str, Any]]:
-    """Currently-claimed tasks whose claimant's own recent events (the stale
-    window of the `claims-and-assignment` spec) carry more than one distinct
-    session id — the detectable signature of two live sessions sharing one
-    unconfigured actor identity (the spec's `CORVEE_ACTOR` guidance exists to
-    prevent exactly this collision, but has no way to *stop* it when skipped,
-    only to surface it, the same as claim staleness already does).
-    """
-    sessions_by_task: dict[int, set[str]] = {}
-    for task_id, session_id in conn.execute(
-        "SELECT e.task_id, e.session_id FROM task_events e"
-        " JOIN tasks t ON t.id = e.task_id"
-        " WHERE t.claimed_by IS NOT NULL AND e.actor = t.claimed_by"
-        " AND e.session_id IS NOT NULL AND e.created_at >= ?",
-        (since,),
-    ):
-        sessions_by_task.setdefault(task_id, set()).add(session_id)
-
-    findings: list[dict[str, Any]] = []
-    for task_id, session_ids in sessions_by_task.items():
-        if len(session_ids) < 2:
-            continue
-        claimed_by = conn.execute(
-            "SELECT claimed_by FROM tasks WHERE id = ?", (task_id,)
-        ).fetchone()[0]
-        findings.append(
-            {
-                "kind": "shared_actor_sessions",
-                "task_id": task_ref(task_id, scope),
-                "actor": claimed_by,
-                "session_ids": sorted(session_ids),
-            }
-        )
-    return findings
-
-
-def integrity_findings(
-    conn: sqlite3.Connection, *, scope: Scope = "local", stale_before: str | None = None
-) -> list[dict[str, Any]]:
+def integrity_findings(conn: sqlite3.Connection, *, scope: Scope = "local") -> list[dict[str, Any]]:
     """Problems `project_stats`'s counts can't surface: a `blocks`/`parent_of`
-    cycle (which would drop tasks out of `task ready` forever), any
-    foreign-key row a non-corvee writer left dangling, and (when
-    `stale_before` is given, the same cutoff `task list --stale` computes)
-    a currently-claimed task with recent activity from more than one
-    session under its claimant's actor string. Empty on a healthy project;
-    read-only, like the rest of `doctor`.
+    cycle (which would drop tasks out of `task ready` forever) and any
+    foreign-key row a non-corvee writer left dangling. Empty on a healthy
+    project; read-only, like the rest of `doctor`.
     """
     findings: list[dict[str, Any]] = []
     for relation in ("parent_of", "blocks"):
@@ -178,8 +128,6 @@ def integrity_findings(
                 "references": parent,
             }
         )
-    if stale_before is not None:
-        findings.extend(_shared_actor_session_findings(conn, scope=scope, since=stale_before))
     return findings
 
 

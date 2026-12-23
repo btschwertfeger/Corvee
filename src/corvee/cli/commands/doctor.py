@@ -27,8 +27,8 @@ Check the project's overall health at a glance:
   corvee doctor
 Get the same report as machine-readable output:
   corvee doctor -o json
-Flag claims idle for over an hour as stale:
-  corvee doctor --stale 1h -o json
+Count facts verified more than 30 days ago as stale:
+  corvee doctor --stale 30d -o json
 """
 
 
@@ -40,7 +40,6 @@ def _stats_lines(stats: dict[str, Any], *, prefix: str = "") -> list[str]:
             for state, count in stats["tasks"]["by_state"].items()
         ),
         f"{prefix}tasks.claimed: {stats['tasks']['claimed']}",
-        f"{prefix}tasks.stale: {stats['tasks']['stale']}",
         f"{prefix}facts.total: {stats['facts']['total']}",
         *(
             f"{prefix}facts.by_status.{status}: {count}"
@@ -63,12 +62,6 @@ def _findings_lines(findings: list[dict[str, Any]], *, prefix: str = "") -> list
             lines.append(
                 f"  dangling foreign key: {finding['table']}.rowid={finding['rowid']}"
                 f" -> {finding['references']}"
-            )
-        elif kind == "shared_actor_sessions":
-            sessions = ", ".join(finding["session_ids"])
-            lines.append(
-                f"  {finding['task_id']} claimed by {finding['actor']} from multiple sessions:"
-                f" {sessions}"
             )
         else:
             # indexed by nothing but `kind`, so a finding shape this renderer
@@ -103,7 +96,7 @@ def _db_stats(path: Path, *, stale_before: str, scope: Scope) -> dict[str, Any]:
     try:
         conn.execute("BEGIN")
         stats = project_stats(conn, stale_before=stale_before)
-        findings = integrity_findings(conn, scope=scope, stale_before=stale_before)
+        findings = integrity_findings(conn, scope=scope)
         conn.execute("COMMIT")
     finally:
         conn.close()
@@ -137,7 +130,14 @@ def _global_stats(*, stale_before: str) -> dict[str, Any] | None:
 
 
 @click.command(epilog=EPILOG)
-@click.option("--stale", "-i", "stale_duration", default=DEFAULT_STALE_DURATION, show_default=True)
+@click.option(
+    "--stale",
+    "-i",
+    "stale_duration",
+    default=DEFAULT_STALE_DURATION,
+    show_default=True,
+    help="Age at which a verified fact counts as stale.",
+)
 @output_option()
 def doctor(stale_duration: str, output_format: str) -> None:
     """Project health: task/fact counts, staleness, and schema version."""
