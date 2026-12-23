@@ -34,7 +34,7 @@ The block SHALL open with corvee's purpose, including that claims support multip
 - **THEN** the first paragraph mentions multiple agents and a store of checked-true facts
 
 ### Requirement: Core commands with one example each
-The block SHALL list the commands needed most of the time with one example each, covering `brief`, `task mine`, `log`, `task ready`, `task search`, `task list`, `task add`, `task claim`, `task start`, `task update`, `task comment`, `task show`, `task link`, `task claims`, and `task assign`. `brief` and `task mine` SHALL come first and `task search` SHALL precede `task add`, since resuming beats starting something new and checking for an existing task stops duplicate filing.
+The block SHALL list the commands needed most of the time with one example each, covering `brief`, `task mine`, `log`, `task ready`, `task search`, `task list`, `task add`, `task claim`, `task update`, `task comment`, `task show`, `task link`, `task claims`, and `task assign`. `brief` and `task mine` SHALL come first and `task search` SHALL precede `task add`, since resuming beats starting something new and checking for an existing task stops duplicate filing.
 
 #### Scenario: Order
 - **WHEN** `corvee explain` runs
@@ -52,22 +52,11 @@ The block SHALL show a `corvee log --since` example before any `task add` exampl
 - **THEN** a `corvee log --since` example appears before the `task add` example, with a comment about what other actors changed
 
 ### Requirement: Track work as it happens
-The block SHALL state as a rule, separate from the example flow, that nontrivial work is tracked as it happens and never after the fact. It SHALL say to `task add` with a description and `task claim` before starting, and to record a fact when it is established. It SHALL state that claiming an `open` task also starts it (moves it to `in_progress`), and that `task start` resumes a task paused back to `open` while still claimed, without re-claiming it.
+The block SHALL state as a rule, separate from the example flow, that nontrivial work is tracked as it happens and never after the fact. It SHALL say to `task add` with a description and `task claim` before starting, and to record a fact when it is established. It SHALL state that claiming an `open` task also starts it (moves it to `in_progress`).
 
 #### Scenario: Rule present
 - **WHEN** `corvee explain` runs
 - **THEN** the text says to file and claim a task before starting work and names claiming as the step that sets `in_progress`
-
-### Requirement: Claim starts an open task, `task start` resumes a paused one
-The worked example flow SHALL show `task claim` alone moving an `open` task to `in_progress`, rather than a separate `task claim` then `task start` pair. The block SHALL explain `task start` as the way to resume a task that was paused back to `open` with `task update --state open` while the claim stayed with the same actor, without needing to re-claim it.
-
-#### Scenario: Claim-starts in the worked example
-- **WHEN** `corvee explain` runs
-- **THEN** the worked example's `task claim` line is immediately followed by a comment or step noting the task is now `in_progress`, with no separate `task start` call in that same flow
-
-#### Scenario: `task start` described as resuming
-- **WHEN** `corvee explain` runs
-- **THEN** the text says `task start` resumes a task paused back to `open` while still claimed
 
 ### Requirement: One task per independent item
 Immediately after that rule, the block SHALL state that a request breaking into several independently resolvable items gets one task per item, not one task bundling them.
@@ -77,11 +66,11 @@ Immediately after that rule, the block SHALL state that a request breaking into 
 - **THEN** the text tells the reader to file one task per item for a batch of distinct pieces
 
 ### Requirement: Nudge away from default type and priority
-After the add, claim, and start example flow, the block SHALL warn against leaving every task at the `task` and `medium` defaults when a more specific value is true, and SHALL recommend recording a real dependency as `task link ... --relation blocks`. It SHALL end with two sentences on the `blocked*` marker in tables and `task show` and on `blocked_by` as the JSON and MCP signal while `state` stays `open`.
+After the add and claim example flow, the block SHALL warn against leaving every task at the `task` and `medium` defaults when a more specific value is true, and SHALL recommend recording a real dependency as `task link ... --relation blocks`. It SHALL name `blocked_by` as the JSON and MCP signal while `state` stays `open`.
 
 #### Scenario: Blocks guidance
 - **WHEN** `corvee explain` runs
-- **THEN** the text mentions `--relation blocks`, `blocked*`, and `blocked_by`
+- **THEN** the text mentions `--relation blocks` and `blocked_by`
 
 ### Requirement: Facts and scope
 The block SHALL show a `fact add` and `fact verify` example and say facts are not linked to tasks by the schema. It SHALL say `--global` on `task add` and `fact add` files into the shared database and is needed only on `add`.
@@ -118,3 +107,24 @@ The block SHALL say that re-running `task claim` on a task already held refreshe
 #### Scenario: Help pointer present
 - **WHEN** `corvee explain` runs
 - **THEN** the text points to `corvee <command> --help` for flags
+
+### Requirement: Claim starts an open task
+The worked example flow SHALL show `task claim` alone moving an `open` task to `in_progress`, rather than a separate `task claim` then `task start` pair.
+
+#### Scenario: Claim-starts in the worked example
+- **WHEN** `corvee explain` runs
+- **THEN** the worked example's `task claim` line notes the task is now `in_progress`, and no `task start` call appears
+
+### Requirement: Related tasks are grouped under an epic
+The block SHALL say related pieces go under a shared `--type epic` task with one `--parent` child each, and SHALL name `task tree` and `task list --parent` for viewing them.
+
+#### Scenario: Epic guidance
+- **WHEN** `corvee explain` runs
+- **THEN** the text shows `--type epic` and `--parent` examples and names `task tree`
+
+### Requirement: Stage label convention
+The block SHALL say a project phase is a label named `stage/<name>`, and SHALL say to check the `stages` section of `brief` before inventing a new one.
+
+#### Scenario: Stage guidance
+- **WHEN** `corvee explain` runs
+- **THEN** the text mentions `stage/<name>` and the `stages` section of `brief`
