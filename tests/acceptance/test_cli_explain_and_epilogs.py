@@ -45,22 +45,30 @@ class TestExplain:
         assert "One task per" in result.output
         assert "umbrella task" in result.output
 
-    def test_teaches_that_claim_starts_and_task_start_resumes_a_paused_claim(
-        self, runner: CliRunner
-    ) -> None:
+    def test_nudges_grouping_related_pieces_under_an_epic(self, runner: CliRunner) -> None:
+        """Right after discouraging one bundled task, the cheat sheet shows the
+        alternative for genuinely related pieces: an epic parent with --parent
+        children, viewable with `task tree`/`task list --parent`.
+        """
+        result = runner.invoke(cli, ["explain"])
+        assert "--type epic" in result.output
+        assert "--parent" in result.output
+        assert "corvee task tree TASK-9" in result.output
+
+    def test_claim_example_moves_straight_to_in_progress(self, runner: CliRunner) -> None:
         """The cheat sheet's worked example shows `task claim` alone moving an
-        open task straight to `in_progress`, with no separate `task start`
-        call in that flow, and separately describes `task start`'s narrowed
-        role: resuming a task paused back to `open` while still claimed.
+        open task straight to `in_progress`, with no separate start step.
         """
         result = runner.invoke(cli, ["explain"])
         claim_line = next(
             line for line in result.output.splitlines() if "corvee task claim TASK-14" in line
         )
         assert "in_progress" in claim_line
-        assert "corvee task start TASK-14" not in result.output
-        assert "task start` is for resuming" in result.output
-        assert "paused back to `open`" in result.output
+
+    def test_says_nothing_about_stale_claims(self, runner: CliRunner) -> None:
+        """Claims never go stale, so the task half of the cheat sheet never says so."""
+        output = runner.invoke(cli, ["explain"]).output
+        assert "stale" not in output[: output.index("\nFACTS\n")]
 
     def test_nudges_non_default_type_priority_and_relations(self, runner: CliRunner) -> None:
         """The cheat sheet nudges away from always leaving --type/--priority at

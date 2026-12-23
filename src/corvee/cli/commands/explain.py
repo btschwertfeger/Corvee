@@ -30,9 +30,7 @@ Before starting, `task add` it (with --description) and `task claim` it —
 filing a task once the work is already done gives a resuming session
 nothing to resume from, which is the one thing this tool exists to
 prevent. Claiming an open task also moves it to `in_progress`, in the
-same call; `task start` is for resuming a task you paused back to `open`
-with `task update --state open` while keeping the claim, not for the
-initial claim. The same applies to facts: `fact add`/`fact verify` a
+same call. The same applies to facts: `fact add`/`fact verify` a
 claim the moment you establish it (from research, a source, a computed
 result — not only code), not batched in at the end of a session.
 
@@ -42,10 +40,12 @@ One task per independently-resolvable item, not one umbrella task: a
 batch of distinct, separately-finishable pieces (a batch of FIXMEs, a
 list of bugs) gets one `task add` each. Bundling them loses corvee's
 resumability and independent-completion value — no way to tell which
-piece is actually done, no way to split the batch across agents.
+piece is actually done, no way to split the batch across agents. A
+--type epic parent with --parent children is not the same antipattern —
+see below.
 
 Resuming beats starting something new:
-  corvee brief -o json                          # mine + ready + stale + facts + labels
+  corvee brief -o json                          # mine + ready + facts + labels + stages
   corvee task mine -o json                      # what am I already working on?
   corvee log --since 1d -o json                 # what did other actors change meanwhile?
 
@@ -71,15 +71,25 @@ when a more specific one is true: a bug found along the way is
 critical, and a task that can't start until another finishes is a
 relation, not just a sentence in the description:
   corvee task link TASK-15 TASK-14 --relation blocks -o json
-An open task with an unfinished blocker shows as `blocked*` in tables and
-`task show` (a plain `blocked` was set by hand). In -o json and over MCP
-`state` stays `open`; read `blocked_by` (the open blockers, [] if none).
+In -o json and over MCP `state` stays `open`; read `blocked_by` (the open
+blockers, [] if none).
 
-Claims: `corvee task claim <id>` fails if another actor holds the task,
-unless --force. Re-running `corvee task claim <id>` on a task already held
-refreshes it — the heartbeat. A claim goes stale after 4h of silence and can
-then be taken by another agent (see `corvee task list --stale`). See who
-currently holds what, and since when:
+Related pieces that belong together go under a shared --type epic task,
+one `--parent` child each, not bundled into that task's own description:
+  corvee task add "Chapter 3 fixmes" --type epic -o json
+  corvee task add "Fix citation" --parent TASK-9 -o json
+`corvee task tree TASK-9` then shows the whole batch nested, and
+`corvee task list --parent TASK-9` shows just the direct children.
+
+A project-defined phase (literature review, drafting, deploy, ...) is a
+label too, by convention: `stage/<name>`, e.g. `stage/drafting`. Check
+`corvee brief`'s own `stages` section (split out from `labels`) for this
+project's current vocabulary before inventing a new one — a typo'd stage
+name silently creates an unrelated label, same as any other.
+
+Claims: `task claim` fails if another actor already holds the task,
+unless --force, and re-claiming your own hold refreshes it. Claims never
+expire. See who holds what:
   corvee task claims -o json
 
 Routing work to a specific actor without claiming it on their behalf:

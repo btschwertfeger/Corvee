@@ -64,14 +64,13 @@ class TestDoctor:
         assert payload["local"]["tasks"]["total"] == 1
         assert payload["local"]["facts"]["total"] == 1
 
-    def test_stale_flag_controls_the_cutoff(
+    def test_reports_no_stale_count_for_tasks(
         self, runner: CliRunner, project: ProjectConfig
     ) -> None:
-        """--stale (default 4h) is a tunable duration, mirroring task list --stale."""
-        result = runner.invoke(cli, ["doctor", "--stale", "0s", "-o", "json"])
-        assert result.exit_code == 0
+        """Claims never go stale, so `tasks` carries no stale count."""
+        result = runner.invoke(cli, ["doctor", "-o", "json"])
         payload = json.loads(result.output)
-        assert "stale" in payload["local"]["tasks"]
+        assert set(payload["local"]["tasks"]) == {"total", "by_state", "claimed"}
 
     def test_stale_flag_sets_the_window_for_facts(
         self, runner: CliRunner, project: ProjectConfig, conn: sqlite3.Connection
@@ -223,13 +222,10 @@ class TestDoctor:
         assert payload["local"] is None
         assert payload["global"]["tasks"]["total"] == 1
 
-    def test_flags_two_sessions_sharing_one_actor_on_a_claimed_task(
+    def test_two_sessions_sharing_one_actor_are_not_a_finding(
         self, runner: CliRunner, project: ProjectConfig
     ) -> None:
-        """Two CORVEE_SESSION_IDs claiming under the same actor surface as a
-        shared_actor_sessions finding (GH#24) -- the collision an unset
-        CORVEE_ACTOR causes between two concurrent sessions.
-        """
+        """Findings cover integrity problems only, never who holds a claim."""
         add_result = runner.invoke(cli, ["task", "add", "a", "--description", "d", "-o", "json"])
         task_id = json.loads(add_result.output)[0]["id"]
 
@@ -238,36 +234,11 @@ class TestDoctor:
 
         result = runner.invoke(cli, ["doctor", "-o", "json"])
         payload = json.loads(result.output)
-        assert payload["local"]["findings"] == [
-            {
-                "kind": "shared_actor_sessions",
-                "task_id": task_id,
-                "actor": "agent:test",
-                "session_ids": ["session-a", "session-b"],
-            }
-        ]
-
-    def test_table_output_renders_a_shared_actor_sessions_finding(
-        self, runner: CliRunner, project: ProjectConfig
-    ) -> None:
-        """Non-JSON output names the task, actor, and both sessions instead of
-        crashing on a finding that is not a cycle (TASK-23).
-        """
-        add_result = runner.invoke(cli, ["task", "add", "a", "--description", "d", "-o", "json"])
-        task_id = json.loads(add_result.output)[0]["id"]
-        runner.invoke(cli, ["--session-id", "session-a", "task", "claim", task_id])
-        runner.invoke(cli, ["--session-id", "session-b", "task", "claim", task_id])
-
-        result = runner.invoke(cli, ["doctor"])
-        assert result.exit_code == 0
-        assert (
-            f"{task_id} claimed by agent:test from multiple sessions: session-a, session-b"
-            in result.output
-        )
+        assert payload["local"]["findings"] == []
 
     def test_unknown_finding_kind_renders_instead_of_crashing(self) -> None:
         """A finding kind this renderer does not know about is shown as-is, so
-        adding a fourth producer can never crash `doctor` again (TASK-23).
+        adding another producer can never crash `doctor` again (TASK-23).
         """
         finding = {"kind": "future_kind", "detail": "x"}
         assert _findings_lines([finding]) == ["findings:", f"  {finding}"]

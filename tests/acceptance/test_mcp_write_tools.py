@@ -95,7 +95,7 @@ class TestTaskUnclaim:
             "call task_unclaim(force=true) on this ref to release the claim, then retry"
         )
 
-    def test_force_releases_someone_elses_stale_claim(self, app: MCPServer, task_id: str) -> None:
+    def test_force_releases_someone_elses_claim(self, app: MCPServer, task_id: str) -> None:
         with corvee_context(scope="local", actor="agent:other", session_id=None) as ctx:
             from corvee.db.tasks import claim_task
 

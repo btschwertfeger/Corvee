@@ -104,13 +104,13 @@ def register_write_tools(app: MCPServer, config: ServerConfig, worker: DbWorker)
             bool,
             Field(
                 description="Release a claim held by another actor "
-                "(typically stale). Without it, only the current claimant "
+                "Without it, only the current claimant "
                 "can unclaim."
             ),
         ] = False,
     ) -> dict[str, Any]:
         """Release a claim. Only the current claimant may do this without
-        `force`; `force` releases someone else's (typically stale) claim.
+        `force`; `force` releases someone else's claim.
         `session_id` defaults to this server's own session id if omitted.
         """
 
@@ -161,8 +161,8 @@ def register_write_tools(app: MCPServer, config: ServerConfig, worker: DbWorker)
         the claim but moved it out of in_progress (e.g. paused back to `open`
         with `task_update`), without re-claiming it. `task_claim` already
         starts an `open` task on its own, so `task_start` is mainly for
-        resuming a paused claim rather than the initial claim. To take over a
-        stale claim first, call `task_claim(force=true)`. `session_id`
+        resuming a paused claim rather than the initial claim. To take over
+        someone else's claim first, call `task_claim(force=true)`. `session_id`
         defaults to this server's own session id if omitted.
         """
 

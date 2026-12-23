@@ -37,7 +37,7 @@ Claims SHALL identify the claimant by actor and never by session id, so an agent
 - **THEN** the claim succeeds without `--force`
 
 ### Requirement: Unconfigured sessions share one identity
-corvee SHALL NOT invent a substitute identity for the `human:$USER` fallback. Two sessions on one machine that both skip `CORVEE_ACTOR` therefore resolve to the same actor, and the second session's claim looks like the first actor's own repeat claim. `doctor` SHALL detect this collision after the fact (see `project-health`).
+corvee SHALL NOT invent a substitute identity for the `human:$USER` fallback. Two sessions on one machine that both skip `CORVEE_ACTOR` therefore resolve to the same actor, and the second session's claim looks like the first actor's own repeat claim.
 
 #### Scenario: Two sessions, one actor
 - **WHEN** two sessions with no `CORVEE_ACTOR` both claim `TASK-1`
@@ -147,16 +147,16 @@ Reaching `done` or `cancelled` SHALL clear `claimed_by` and `claimed_at` in the 
 - **WHEN** `agent:b` comments on a task held by `agent:a`
 - **THEN** `claimed_at` is unchanged
 
-### Requirement: Claims never expire but staleness is surfaced
-Claims SHALL NOT expire on their own, and there SHALL be no TTL or heartbeat process. `corvee task list --stale [<duration>]` SHALL list tasks whose `claimed_at` is older than the duration, defaulting to `4h`, as the input to a deliberate `claim --force`.
-
-#### Scenario: Stale listing
-- **WHEN** a task was last claimed or touched by its claimant five hours ago and `corvee task list --stale` runs
-- **THEN** the task is listed
-
 ### Requirement: Assignment routes without claiming
 `corvee task assign <id> [<id> ...] --to <actor>` SHALL set `assigned_to` and `corvee task unassign <id> [<id> ...]` SHALL clear it, each in one transaction across all ids. Neither SHALL be claim-gated, and assigning SHALL NOT claim the task. Reassigning SHALL overwrite the previous value with no history check, and every change SHALL be recorded as a `field_change` event. Assigning to the actor already assigned, or unassigning an unassigned task, SHALL be a no-op success.
 
 #### Scenario: Assign a claimed task
 - **WHEN** `corvee task assign TASK-1 --to agent:b` runs on a task claimed by `agent:a`
 - **THEN** `assigned_to` is `agent:b` and the claim is unchanged
+
+### Requirement: Claims never expire
+Claims SHALL NOT expire on their own, and there SHALL be no TTL or heartbeat process. There SHALL be no flag or command that lists or flags a claim by how long it has gone untouched.
+
+#### Scenario: Old claim stays exactly as claimed
+- **WHEN** a task's `claimed_at` is set to five hours ago and `corvee task list -o json` runs
+- **THEN** the task's `claimed_by` is unchanged

@@ -15,7 +15,6 @@ from corvee.config import ProjectConfig
 
 # (args to invoke, up to but not including the duration flag/value)
 _DURATION_INVOCATIONS = [
-    (["task", "list", "--stale"], "5x"),
     (["task", "list", "--since"], "5x"),
     (["fact", "list", "--stale"], "5x"),
     (["fact", "list", "--since"], "5x"),

@@ -112,7 +112,7 @@ Requiring retraction first means nothing is hard-removed without first passing t
 - **THEN** that fact is returned
 
 ### Requirement: `fact list --stale` finds old verifications
-`corvee fact list --stale [<duration>]` SHALL match facts where `verified_at` is not null and older than the cutoff, with the same default duration and parsing as `task list --stale`. Unverified and retracted facts SHALL never match.
+`corvee fact list --stale [<duration>]` SHALL match facts where `verified_at` is not null and older than the cutoff, defaulting to `4h` and parsing the duration as `--since` does. Unverified and retracted facts SHALL never match.
 
 #### Scenario: Old verification
 - **WHEN** a fact was verified 40 days ago and `corvee fact list --stale 30d` runs
