@@ -14,7 +14,6 @@ from corvee.cli.completion import complete_labels, complete_task_ids
 from corvee.cli.params import output_option
 from corvee.cli.scope import fetch_merged, paginate_after, resolve_cursor, sort_tasks
 from corvee.constants import (
-    DEFAULT_STALE_DURATION,
     PRIORITIES,
     SCOPE_FILTERS,
     STATES,
@@ -44,8 +43,6 @@ Narrow to one actor's tasks carrying a label, trimmed to a couple of fields:
   corvee task list --label api --claimed-by agent:claude -o json --fields id,title
 Find what's been routed to a specific actor but not yet claimed:
   corvee task list --assigned-to agent:claude --unclaimed -o json
-Find claims that have gone quiet:
-  corvee task list --stale -o json
 List only the tasks filed with --global:
   corvee task list --scope global -o json
 Find what blocks TASK-9:
@@ -91,14 +88,6 @@ Then fetch the next page, starting after the last id seen:
 @click.option("--claimed-by", "-c", "claimed_by")
 @click.option("--unclaimed", "-u", is_flag=True)
 @click.option("--assigned-to", "-A", "assigned_to")
-@click.option(
-    "--stale",
-    "-i",
-    "stale_duration",
-    is_flag=False,
-    flag_value=DEFAULT_STALE_DURATION,
-    default=None,
-)
 @click.option("--since", "-d", "since_duration", help="Only tasks updated within this duration.")
 @click.option("--all", "-a", "include_all", is_flag=True)
 @click.option("--scope", "-s", "scope_filter", type=click.Choice(SCOPE_FILTERS), default="all")
@@ -124,7 +113,6 @@ def list_command(
     claimed_by: str | None,
     unclaimed: bool,
     assigned_to: str | None,
-    stale_duration: str | None,
     since_duration: str | None,
     include_all: bool,
     scope_filter: str,
@@ -140,10 +128,6 @@ def list_command(
     blocked_by = parse_task_ref(blocked_by_ref) if blocked_by_ref else None
     relates_to = parse_task_ref(relates_to_ref) if relates_to_ref else None
     ref_scopes = [ref.scope for ref in (parent, blocks, blocked_by, relates_to) if ref is not None]
-    stale_before = None
-    if stale_duration is not None:
-        cutoff = datetime.now(UTC) - parse_duration(stale_duration)
-        stale_before = timestamp(cutoff)
     updated_since = None
     if since_duration is not None:
         updated_since = timestamp(datetime.now(UTC) - parse_duration(since_duration))
@@ -160,7 +144,6 @@ def list_command(
         claimed_by=claimed_by,
         unclaimed=unclaimed,
         assigned_to=assigned_to,
-        stale_before=stale_before,
         updated_since=updated_since,
         # --limit applies after the merge, never per scope.
     )

@@ -162,7 +162,6 @@ class TaskFilter:
     claimed_by: str | None = None
     unclaimed: bool = False
     assigned_to: str | None = None
-    stale_before: str | None = None
     updated_since: str | None = None
     limit: int | None = None
 
@@ -197,9 +196,6 @@ def list_tasks(
     if filt.assigned_to is not None:
         conditions.append("assigned_to = ?")
         params.append(filt.assigned_to)
-    if filt.stale_before is not None:
-        conditions.append("claimed_at IS NOT NULL AND claimed_at < ?")
-        params.append(filt.stale_before)
     if filt.updated_since is not None:
         conditions.append("updated_at >= ?")
         params.append(filt.updated_since)

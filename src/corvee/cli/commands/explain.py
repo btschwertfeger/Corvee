@@ -45,7 +45,7 @@ piece is actually done, no way to split the batch across agents. A
 see below.
 
 Resuming beats starting something new:
-  corvee brief -o json                          # mine + ready + stale + facts + labels + stages
+  corvee brief -o json                          # mine + ready + facts + labels + stages
   corvee task mine -o json                      # what am I already working on?
   corvee log --since 1d -o json                 # what did other actors change meanwhile?
 
@@ -88,8 +88,8 @@ project's current vocabulary before inventing a new one — a typo'd stage
 name silently creates an unrelated label, same as any other.
 
 Claims: `task claim` fails if another actor already holds the task,
-unless --force; re-claiming your own hold refreshes it, and one gone
-stale (4h of silence) can be taken by someone else. See who holds what:
+unless --force, and re-claiming your own hold refreshes it. Claims never
+expire. See who holds what:
   corvee task claims -o json
 
 Routing work to a specific actor without claiming it on their behalf:

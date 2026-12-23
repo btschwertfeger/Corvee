@@ -30,6 +30,12 @@ for you and your agents!
 
 </div>
 
+> [!WARNING]
+> This project was fully vibe coded and is subject to change based on
+> demand. QA practices are rarely enforced, and the tool is field-tested
+> rather than well-tested — despite the sheer number of unit tests, they're
+> crap.
+
 Work loses context between sessions, and concurrent workers collide
 mid-task. corvee tracks tasks, todos, decisions, and checked-true facts in
 a local SQLite database instead of chat history or a markdown file, so a

@@ -145,9 +145,7 @@ class TestTaskShow:
 
 
 class TestBrief:
-    def test_reports_mine_ready_stale_and_labels(
-        self, app: MCPServer, project: ProjectConfig
-    ) -> None:
+    def test_reports_mine_ready_and_labels(self, app: MCPServer, project: ProjectConfig) -> None:
         with corvee_context(scope="local", actor="agent:test", session_id=None) as ctx:
             from corvee.db.labels import add_label
             from corvee.db.tasks import claim_task, insert_task
@@ -160,7 +158,7 @@ class TestBrief:
         result = _call(app, "brief")
         assert [t["title"] for t in result["mine"]] == ["mine"]
         assert {t["title"] for t in result["ready"]} == {"ready"}
-        assert result["stale"] == []
+        assert set(result) == {"mine", "ready", "facts", "labels", "stages"}
         assert {label["name"] for label in result["labels"]} == {"urgent"}
 
     def test_facts_are_the_newest_five_non_retracted(

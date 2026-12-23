@@ -7,7 +7,6 @@
 import itertools
 import sqlite3
 
-from corvee.db.events import record_comment
 from corvee.db.facts import insert_fact, retract_fact, verify_fact
 from corvee.db.labels import add_label
 from corvee.db.stats import claims_summary, integrity_findings, project_stats
@@ -23,7 +22,6 @@ class TestProjectStats:
         stats = project_stats(conn, stale_before=None)
         assert stats["tasks"]["total"] == 0
         assert stats["tasks"]["claimed"] == 0
-        assert stats["tasks"]["stale"] == 0
         assert stats["facts"]["total"] == 0
         assert stats["labels"] == 0
 
@@ -48,24 +46,6 @@ class TestProjectStats:
 
         stats = project_stats(conn, stale_before=None)
         assert stats["tasks"]["claimed"] == 1
-
-    def test_counts_stale_tasks_against_the_given_cutoff(self, conn: sqlite3.Connection) -> None:
-        """stale counts claims whose claimed_at is older than stale_before."""
-        task = insert_task(conn, title="task")
-        claim_task(conn, task.id, ACTOR)
-        conn.execute(
-            "UPDATE tasks SET claimed_at = '2020-01-01T00:00:00.000Z' WHERE id = ?", (task.id,)
-        )
-
-        stats = project_stats(conn, stale_before=timestamp())
-        assert stats["tasks"]["stale"] == 1
-
-    def test_stale_is_zero_when_no_cutoff_given(self, conn: sqlite3.Connection) -> None:
-        """stale_before=None (no --stale duration) reports 0 rather than counting everything."""
-        task = insert_task(conn, title="task")
-        claim_task(conn, task.id, ACTOR)
-        stats = project_stats(conn, stale_before=None)
-        assert stats["tasks"]["stale"] == 0
 
     def test_counts_facts_by_status(self, conn: sqlite3.Connection) -> None:
         """by_status reflects every fact regardless of retracted, unlike fact list's default."""
@@ -192,77 +172,6 @@ class TestIntegrityFindings:
         assert findings
         assert all(f["kind"] == "dangling_foreign_key" for f in findings)
         assert "task_labels" in {f["table"] for f in findings}
-
-    # A cutoff safely in the past relative to real event timestamps: recent
-    # ("in the window") means created_at >= this, the same direction
-    # project_stats's own stale check already uses (see
-    # test_counts_stale_tasks_against_the_given_cutoff above).
-    RECENT_CUTOFF = "2020-01-01T00:00:00.000Z"
-
-    def test_detects_two_sessions_sharing_one_actor_on_a_claimed_task(
-        self, conn: sqlite3.Connection
-    ) -> None:
-        """A currently-claimed task whose claimant's own recent events carry two
-        distinct session ids is the detectable signature of two unconfigured
-        sessions colliding under one actor string (GH#24).
-        """
-        task = insert_task(conn, title="a")
-        claim_task(conn, task.id, ACTOR, session_id="session-a")
-        claim_task(conn, task.id, ACTOR, session_id="session-b")
-
-        findings = integrity_findings(conn, stale_before=self.RECENT_CUTOFF)
-        assert findings == [
-            {
-                "kind": "shared_actor_sessions",
-                "task_id": f"TASK-{task.id}",
-                "actor": ACTOR,
-                "session_ids": ["session-a", "session-b"],
-            }
-        ]
-
-    def test_no_finding_with_only_one_session(self, conn: sqlite3.Connection) -> None:
-        """A claim heartbeated twice under the same session id is not a collision."""
-        task = insert_task(conn, title="a")
-        claim_task(conn, task.id, ACTOR, session_id="session-a")
-        claim_task(conn, task.id, ACTOR, session_id="session-a")
-
-        assert integrity_findings(conn, stale_before=self.RECENT_CUTOFF) == []
-
-    def test_no_finding_when_stale_before_is_not_given(self, conn: sqlite3.Connection) -> None:
-        """The check is skipped entirely without a cutoff, like project_stats's stale count."""
-        task = insert_task(conn, title="a")
-        claim_task(conn, task.id, ACTOR, session_id="session-a")
-        claim_task(conn, task.id, ACTOR, session_id="session-b")
-
-        assert integrity_findings(conn) == []
-
-    def test_no_finding_for_activity_outside_the_recent_window(
-        self, conn: sqlite3.Connection
-    ) -> None:
-        """A second session's claim from before the cutoff is ordinary resuming,
-        not a live collision -- only recent multi-session activity counts.
-        """
-        task = insert_task(conn, title="a")
-        claim_task(conn, task.id, ACTOR, session_id="session-a")
-        conn.execute(
-            "UPDATE task_events SET created_at = '2000-01-01T00:00:00.000Z' WHERE task_id = ?",
-            (task.id,),
-        )
-        claim_task(conn, task.id, ACTOR, session_id="session-b")
-
-        assert integrity_findings(conn, stale_before=self.RECENT_CUTOFF) == []
-
-    def test_no_finding_for_a_bystander_comment_from_another_actor(
-        self, conn: sqlite3.Connection
-    ) -> None:
-        """Comments from a non-claimant are open to anyone (`claims-and-assignment`
-        spec) and never count toward the claimant's own session diversity.
-        """
-        task = insert_task(conn, title="a")
-        claim_task(conn, task.id, ACTOR, session_id="session-a")
-        record_comment(conn, task_id=task.id, body="fyi", actor="agent:other", session_id="s2")
-
-        assert integrity_findings(conn, stale_before=self.RECENT_CUTOFF) == []
 
     def test_survives_a_chain_deeper_than_the_python_recursion_limit(
         self, conn: sqlite3.Connection

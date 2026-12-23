@@ -55,10 +55,8 @@ never sits claimed without showing it's actively worked. A task already
 `corvee task add` never claims the task it creates. An actor that stops
 work without finishing calls `corvee task unclaim`. Claims
 never expire on their own (no TTL, no heartbeat, since a
-connect-do-work-close CLI has no notion of liveness), but staleness is
-surfaced: `corvee task
-list --stale [<duration>]` (default `4h`) lists tasks whose claim has gone
-quiet, which is the input to a deliberate `corvee task claim --force`.
+connect-do-work-close CLI has no notion of liveness). Another actor takes
+one over with a deliberate `corvee task claim --force`.
 
 See the
 [storage and concurrency](https://github.com/btschwertfeger/Corvee/blob/master/openspec/specs/storage-concurrency/spec.md)

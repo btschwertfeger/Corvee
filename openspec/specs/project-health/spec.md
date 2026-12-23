@@ -7,26 +7,11 @@
 ## Requirements
 
 ### Requirement: `doctor` reports one document
-`corvee doctor [--stale <duration>] [-o table|json]` SHALL emit one JSON object with a top-level `schema_version` and a `local` and a `global` key. Each of those SHALL hold `db_path`, `tasks` (`total`, `by_state`, `claimed`, `stale`), `facts` (`total`, `by_status`, `stale`), `labels` (a count), and `findings`.
+`corvee doctor [--stale <duration>] [-o table|json]` SHALL emit one JSON object with a top-level `schema_version` and a `local` and a `global` key. Each of those SHALL hold `db_path`, `tasks` (`total`, `by_state`, `claimed`), `facts` (`total`, `by_status`, `stale`), `labels` (a count), and `findings`.
 
 #### Scenario: Shape
 - **WHEN** `corvee doctor -o json` runs in a project
 - **THEN** stdout is an object whose `local` entry has `db_path`, `tasks`, `facts`, `labels`, and `findings`, and whose `facts` has `total`, `by_status`, and `stale`
-
-### Requirement: `doctor --stale` sets the stale window
-`--stale` SHALL set the duration behind both `stale` counts, defaulting to `4h` with the same format as `task list --stale`. `tasks.stale` counts claims older than the window. `facts.stale` counts the facts `fact list --stale` returns for that window, which are `verified` facts whose `verified_at` is older than it and never `unverified` or `retracted` ones.
-
-#### Scenario: Custom window
-- **WHEN** a claim is 2 hours old and `corvee doctor --stale 1h -o json` runs
-- **THEN** `local.tasks.stale` is 1
-
-#### Scenario: Stale fact
-- **WHEN** a fact was verified 2 hours ago and `corvee doctor --stale 1h -o json` runs
-- **THEN** `local.facts.stale` is 1
-
-#### Scenario: Unverified fact never stale
-- **WHEN** an `unverified` fact exists and `corvee doctor --stale 1h -o json` runs
-- **THEN** `local.facts.stale` is 0
 
 ### Requirement: Table output uses prefixed lines
 Table output SHALL print the same fields as plain `local.` and `global.` prefixed `key: value` lines, since there is one row per database and not many.
@@ -47,7 +32,7 @@ Table output SHALL print the same fields as plain `local.` and `global.` prefixe
 - **THEN** the exit code is 0, `local` and `global` are null, and no file is created
 
 ### Requirement: Findings are a list of integrity problems
-`findings` SHALL be a list of objects, empty on a healthy project. Three kinds exist, `cycle`, `dangling_foreign_key`, and `shared_actor_sessions`, because no count can reveal them.
+`findings` SHALL be a list of objects, empty on a healthy project. Two kinds exist, `cycle` and `dangling_foreign_key`, because no count can reveal them.
 
 #### Scenario: Healthy project
 - **WHEN** `corvee doctor -o json` runs against a sound database
@@ -67,16 +52,20 @@ Each `PRAGMA foreign_key_check` hit SHALL be reported as `{"kind": "dangling_for
 - **WHEN** a `task_events` row references a task deleted outside corvee
 - **THEN** `findings` has a `dangling_foreign_key` entry for `task_events` referencing `tasks`
 
-### Requirement: Shared-actor collisions are detected
-A currently-claimed task whose claimant's own events within the `--stale` window (default `4h`) carry more than one distinct session id SHALL be reported as `{"kind": "shared_actor_sessions", "task_id": <id>, "actor": <actor>, "session_ids": [...]}`. This is the detectable signature of two live sessions sharing one unconfigured actor string.
-
-#### Scenario: Two sessions, one actor
-- **WHEN** `human:ada` holds `TASK-1` and has written events under sessions `s1` and `s2` within the window
-- **THEN** a `shared_actor_sessions` finding names `TASK-1`, `human:ada`, and both sessions
-
 ### Requirement: Cycle detection is per relation and read-only
 Cycles SHALL be detected with a white, gray, black depth-first search over `task_links`, one relation at a time, so a `blocks` cycle and a `parent_of` cycle are reported separately. Every integrity check SHALL be read-only and run inside `doctor`'s plain `BEGIN`.
 
 #### Scenario: Separate reports
 - **WHEN** a database holds one `blocks` cycle and one `parent_of` cycle
 - **THEN** `findings` holds two `cycle` entries, one per relation
+
+### Requirement: `doctor --stale` sets the fact stale window
+`--stale` SHALL set the duration behind `facts.stale`, defaulting to `4h`. `facts.stale` counts the facts `fact list --stale` returns for that window, which are `verified` facts whose `verified_at` is older than it and never `unverified` or `retracted` ones.
+
+#### Scenario: Stale fact
+- **WHEN** a fact was verified 2 hours ago and `corvee doctor --stale 1h -o json` runs
+- **THEN** `local.facts.stale` is 1
+
+#### Scenario: Unverified fact never stale
+- **WHEN** an `unverified` fact exists and `corvee doctor --stale 1h -o json` runs
+- **THEN** `local.facts.stale` is 0
