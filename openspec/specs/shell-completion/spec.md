@@ -21,7 +21,7 @@ Id arguments SHALL complete against real `TASK-<n>`, `TASK-GLOBAL-<n>`, `FACT-<n
 - **THEN** both are offered
 
 ### Requirement: Label options complete against local labels
-Label-valued options (`--label` on `task add`, `task list`, and `task ready`, and `--add` and `--remove` on `task label`) SHALL complete against the local project's real label names, never merged across scope.
+Label-valued options (`--label` on `task add`, `task list`, `task ready`, and `task tree`, and `--add` and `--remove` on `task label`) SHALL complete against the local project's real label names, never merged across scope.
 
 A mistyped label otherwise matches nothing without an error.
 
